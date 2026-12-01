@@ -12,6 +12,7 @@ object RaqeemColors {
     val SurfaceCard = Color(0xFF182032)
     val SurfaceElevated = Color(0xFF222B42)
     val SurfaceBorder = Color(0xFF26334D)
+    val HairlineBorder = Color.White.copy(alpha = 0.08f)
 
     // Primary Brand & Accents
     val EmeraldGreen = Color(0xFF00C48C)

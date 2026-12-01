@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -85,14 +84,14 @@ fun AutoBalancingSplitBar(
     }
 
     val layoutDirection = LocalLayoutDirection.current
-    val trackEmptyColor = Color.White.copy(alpha = 0.06f)
+    val trackEmptyColor = RaqeemColors.SurfaceElevated
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(RaqeemColors.SurfaceCard)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(10.dp))
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -121,7 +120,7 @@ fun AutoBalancingSplitBar(
                 .fillMaxWidth()
                 .height(10.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(6.dp))
+                .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(6.dp))
         ) {
             val totalWidth = size.width
             val barHeight = size.height

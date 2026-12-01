@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.mohtech.app.core.theme.RaqeemColors
 import org.mohtech.app.core.ui.RollingNumberTicker
+import org.mohtech.app.core.ui.formatCurrencyAmount
 
 /**
  * BudgetRadarCard:
@@ -76,7 +77,7 @@ fun BudgetRadarCard(
     val targetStatusColor = when {
         !isBudgetSet -> RaqeemColors.TextSecondary
         budgetRatio > 1.0f -> RaqeemColors.CoralRose
-        budgetRatio >= 0.70f -> Color(0xFFFFA000) // Amber
+        budgetRatio >= 0.70f -> RaqeemColors.AmberWarning
         else -> RaqeemColors.EmeraldGreen
     }
 
@@ -87,7 +88,7 @@ fun BudgetRadarCard(
     )
 
     val badgeText = if (isBudgetSet) {
-        val budgetFormatted = if (weeklyBudget % 1.0 == 0.0) "${weeklyBudget.toInt()}" else "$weeklyBudget"
+        val budgetFormatted = formatCurrencyAmount(weeklyBudget, currency)
         "الميزانية $budgetFormatted $currency"
     } else {
         "حدد الميزانية"
@@ -97,12 +98,12 @@ fun BudgetRadarCard(
         !isBudgetSet -> "حدد ميزانيتك الأسبوعية"
         budgetRatio > 1.0f -> {
             val exceeded = weeklyTotal - weeklyBudget
-            val diffFormatted = if (exceeded % 1.0 == 0.0) "${exceeded.toInt()}" else "${exceeded.toInt()}"
+            val diffFormatted = formatCurrencyAmount(exceeded, currency)
             "تجاوز بمقدار $diffFormatted $currency"
         }
         else -> {
             val remaining = weeklyBudget - weeklyTotal
-            val remFormatted = if (remaining % 1.0 == 0.0) "${remaining.toInt()}" else "${remaining.toInt()}"
+            val remFormatted = formatCurrencyAmount(remaining, currency)
             "المتبقي $remFormatted $currency"
         }
     }
@@ -112,7 +113,7 @@ fun BudgetRadarCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(RaqeemColors.SurfaceCard)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(20.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = RaqeemColors.EmeraldGreen.copy(alpha = 0.15f)),
@@ -147,7 +148,7 @@ fun BudgetRadarCard(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .background(RaqeemColors.SurfaceElevated)
-                        .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(8.dp))
+                        .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(8.dp))
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(

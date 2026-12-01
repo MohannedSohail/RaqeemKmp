@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
@@ -58,6 +59,7 @@ import kotlinx.coroutines.launch
 import org.mohtech.app.ai.nlp.LocalDialectExpenseParser
 import org.mohtech.app.core.theme.RaqeemColors
 import org.mohtech.app.core.ui.RaqeemIcons
+import org.mohtech.app.core.ui.formatCurrencyAmount
 import org.mohtech.app.data.model.ExpenseCategory
 
 private data class OnboardingPageData(
@@ -170,7 +172,7 @@ fun OnboardingScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
                         .background(RaqeemColors.SurfaceCard)
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+                        .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(20.dp))
                         .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -194,7 +196,10 @@ fun OnboardingScreen(
                     ) {
                         BrandSealMini()
                         if (pagerState.currentPage < pages.size - 1) {
-                            TextButton(onClick = { handleFinish() }) {
+                            TextButton(
+                                onClick = { handleFinish() },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
                                 Text(
                                     text = "تخطي",
                                     color = RaqeemColors.TextSecondary,
@@ -279,7 +284,9 @@ fun OnboardingScreen(
                     ) {
                         TextButton(
                             onClick = { handleFinish() },
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                            modifier = Modifier
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
                         ) {
                             Text(
                                 text = "تخطي",
@@ -312,7 +319,7 @@ fun OnboardingScreen(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(RaqeemColors.SurfaceCard)
-                                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+                                .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(20.dp))
                                 .padding(18.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -419,7 +426,7 @@ private fun PagerIndicatorDots(
                     .width(indicatorWidth)
                     .clip(RoundedCornerShape(4.dp))
                     .background(
-                        if (isSelected) RaqeemColors.EmeraldGreen else Color.White.copy(alpha = 0.18f)
+                        if (isSelected) RaqeemColors.EmeraldGreen else RaqeemColors.TextTertiary.copy(alpha = 0.35f)
                     )
             )
         }
@@ -445,7 +452,7 @@ private fun NavigationButtonsRow(
                     .weight(0.35f)
                     .height(52.dp),
                 shape = RoundedCornerShape(14.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, RaqeemColors.HairlineBorder),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = RaqeemColors.SurfaceElevated,
                     contentColor = RaqeemColors.TextSecondary
@@ -514,17 +521,19 @@ private fun VoiceRecordingInteractiveCard(currency: String) {
             samplePhrases.forEachIndexed { index, phrase ->
                 val isSelected = selectedIndex == index
                 val chipBorderColor by animateColorAsState(
-                    targetValue = if (isSelected) RaqeemColors.EmeraldGreen else Color.White.copy(alpha = 0.12f),
+                    targetValue = if (isSelected) RaqeemColors.EmeraldGreen else RaqeemColors.HairlineBorder,
                     label = "chipBorder"
                 )
                 Box(
                     modifier = Modifier
                         .padding(horizontal = 4.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(if (isSelected) RaqeemColors.SurfaceElevated else Color.Transparent)
                         .border(1.dp, chipBorderColor, RoundedCornerShape(12.dp))
                         .clickable { selectedIndex = index }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = phrase,
@@ -561,7 +570,7 @@ private fun VoiceRecordingInteractiveCard(currency: String) {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .background(RaqeemColors.BackgroundSlate)
-                .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(14.dp))
+                .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(14.dp))
                 .padding(14.dp)
         ) {
             Row(
@@ -604,7 +613,7 @@ private fun VoiceRecordingInteractiveCard(currency: String) {
                 }
 
                 Text(
-                    text = "${item?.amount ?: 50.0} ${item?.currency ?: currency}",
+                    text = "${formatCurrencyAmount(item?.amount ?: 50.0, item?.currency ?: currency)} ${item?.currency ?: currency}",
                     color = RaqeemColors.EmeraldGreen,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
@@ -646,10 +655,12 @@ private fun ExpenseSplitInteractiveCard(currency: String) {
             val isOpt0 = splitMode == 0
             Box(
                 modifier = Modifier
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (isOpt0) RaqeemColors.SurfaceCard else Color.Transparent)
                     .clickable { splitMode = 0 }
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "قسمة بالتساوي",
@@ -662,10 +673,12 @@ private fun ExpenseSplitInteractiveCard(currency: String) {
             val isOpt1 = splitMode == 1
             Box(
                 modifier = Modifier
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (isOpt1) RaqeemColors.SurfaceCard else Color.Transparent)
                     .clickable { splitMode = 1 }
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "على حساب شخص",
@@ -701,12 +714,13 @@ private fun ExpenseSplitInteractiveCard(currency: String) {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .background(RaqeemColors.BackgroundSlate)
-                .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(14.dp))
+                .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(14.dp))
                 .padding(12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (splitMode == 0) {
+                val halfStr = formatCurrencyAmount(30.0, currency)
                 // 50% / 50%
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -714,7 +728,7 @@ private fun ExpenseSplitInteractiveCard(currency: String) {
                 ) {
                     Text(text = "أنت", color = RaqeemColors.TextSecondary, fontSize = 12.sp)
                     Text(
-                        text = "30.0 $currency",
+                        text = "$halfStr $currency",
                         color = RaqeemColors.EmeraldGreen,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
@@ -726,7 +740,7 @@ private fun ExpenseSplitInteractiveCard(currency: String) {
                     modifier = Modifier
                         .width(1.dp)
                         .height(36.dp)
-                        .background(Color.White.copy(alpha = 0.1f))
+                        .background(RaqeemColors.HairlineBorder)
                 )
 
                 Column(
@@ -735,7 +749,7 @@ private fun ExpenseSplitInteractiveCard(currency: String) {
                 ) {
                     Text(text = "أحمد", color = RaqeemColors.TextSecondary, fontSize = 12.sp)
                     Text(
-                        text = "30.0 $currency",
+                        text = "$halfStr $currency",
                         color = RaqeemColors.EmeraldGreen,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
@@ -743,6 +757,7 @@ private fun ExpenseSplitInteractiveCard(currency: String) {
                     Text(text = "50%", color = RaqeemColors.TextTertiary, fontSize = 12.sp)
                 }
             } else {
+                val totalStr = formatCurrencyAmount(30.0, currency)
                 // Paid by Ahmed
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -755,14 +770,14 @@ private fun ExpenseSplitInteractiveCard(currency: String) {
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(text = "30.0 $currency", color = RaqeemColors.TextTertiary, fontSize = 12.sp)
+                    Text(text = "$totalStr $currency", color = RaqeemColors.TextTertiary, fontSize = 12.sp)
                 }
 
                 Box(
                     modifier = Modifier
                         .width(1.dp)
                         .height(36.dp)
-                        .background(Color.White.copy(alpha = 0.1f))
+                        .background(RaqeemColors.HairlineBorder)
                 )
 
                 Column(
@@ -811,7 +826,7 @@ private fun OfflinePrivacyInteractiveCard(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .background(RaqeemColors.BackgroundSlate)
-                .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(14.dp))
+                .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(14.dp))
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -825,11 +840,11 @@ private fun OfflinePrivacyInteractiveCard(
             onClick = onRequestMic,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp),
+                .height(48.dp),
             shape = RoundedCornerShape(12.dp),
             border = androidx.compose.foundation.BorderStroke(
                 1.dp,
-                if (micRequested) RaqeemColors.EmeraldGreen else Color.White.copy(alpha = 0.15f)
+                if (micRequested) RaqeemColors.EmeraldGreen else RaqeemColors.HairlineBorder
             ),
             colors = ButtonDefaults.outlinedButtonColors(
                 containerColor = RaqeemColors.SurfaceElevated,
@@ -901,15 +916,17 @@ private fun InitialSetupInteractiveCard(
                 val isSelected = selectedCurrency == symbol
                 Box(
                     modifier = Modifier
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (isSelected) RaqeemColors.SurfaceElevated else RaqeemColors.BackgroundSlate)
                         .border(
                             1.dp,
-                            if (isSelected) RaqeemColors.EmeraldGreen else Color.White.copy(alpha = 0.08f),
+                            if (isSelected) RaqeemColors.EmeraldGreen else RaqeemColors.HairlineBorder,
                             RoundedCornerShape(10.dp)
                         )
                         .clickable { onSelectCurrency(symbol) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "$symbol $name",
@@ -936,7 +953,7 @@ private fun InitialSetupInteractiveCard(
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = "${selectedBudget.toInt()} $selectedCurrency",
+                text = "${formatCurrencyAmount(selectedBudget, selectedCurrency)} $selectedCurrency",
                 color = RaqeemColors.EmeraldGreen,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
@@ -953,18 +970,20 @@ private fun InitialSetupInteractiveCard(
                 val isSelected = selectedBudget == amount
                 Box(
                     modifier = Modifier
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (isSelected) RaqeemColors.SurfaceElevated else RaqeemColors.BackgroundSlate)
                         .border(
                             1.dp,
-                            if (isSelected) RaqeemColors.EmeraldGreen else Color.White.copy(alpha = 0.08f),
+                            if (isSelected) RaqeemColors.EmeraldGreen else RaqeemColors.HairlineBorder,
                             RoundedCornerShape(10.dp)
                         )
                         .clickable { onSelectBudget(amount) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "${amount.toInt()}",
+                        text = formatCurrencyAmount(amount, selectedCurrency),
                         color = if (isSelected) RaqeemColors.EmeraldGreen else RaqeemColors.TextSecondary,
                         fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal

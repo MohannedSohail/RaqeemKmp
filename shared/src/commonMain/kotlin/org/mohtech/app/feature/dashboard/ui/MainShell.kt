@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -411,10 +412,10 @@ private fun MainShellTopBar(
         // Quick Keyboard Entry Button
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .background(RaqeemColors.SurfaceElevated)
-                .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                .border(1.dp, RaqeemColors.HairlineBorder, CircleShape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(bounded = true, color = RaqeemColors.TextPrimary),
@@ -442,7 +443,7 @@ private fun RaqeemBottomNavBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(RaqeemColors.SurfaceElevated)
-            .border(width = 1.dp, color = Color.White.copy(alpha = 0.08f), shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+            .border(width = 1.dp, color = RaqeemColors.HairlineBorder, shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
             .navigationBarsPadding()
             .height(64.dp)
             .padding(horizontal = 8.dp)
@@ -491,6 +492,7 @@ private fun BottomNavItem(
 
     Column(
         modifier = Modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -499,7 +501,7 @@ private fun BottomNavItem(
             )
             .padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
     ) {
         when (tab) {
             MainTab.HOME -> RaqeemIcons.Home(size = 20.dp, tint = tint)
@@ -529,7 +531,7 @@ private fun RaqeemNavRail(
             .width(88.dp)
             .fillMaxHeight()
             .background(RaqeemColors.SurfaceElevated)
-            .border(width = 1.dp, color = Color.White.copy(alpha = 0.08f))
+            .border(width = 1.dp, color = RaqeemColors.HairlineBorder)
             .padding(vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp)

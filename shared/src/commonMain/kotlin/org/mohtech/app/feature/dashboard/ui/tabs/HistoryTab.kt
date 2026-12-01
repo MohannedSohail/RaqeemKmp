@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -94,10 +96,12 @@ fun HistoryTab(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .sizeIn(minHeight = 48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(RaqeemColors.SurfaceCard)
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.CenterStart
                 ) {
                     if (state.searchQuery.isEmpty()) {
                         Text(
@@ -109,10 +113,12 @@ fun HistoryTab(
                     BasicTextField(
                         value = state.searchQuery,
                         onValueChange = onSearchQueryChange,
-                        textStyle = TextStyle(
-                            color = RaqeemColors.TextPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
+                        textStyle = LocalTextStyle.current.merge(
+                            TextStyle(
+                                color = RaqeemColors.TextPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         ),
                         cursorBrush = SolidColor(RaqeemColors.EmeraldGreen),
                         singleLine = true,
@@ -129,15 +135,17 @@ fun HistoryTab(
                         val isAllSelected = state.selectedCategoryFilter == null
                         Box(
                             modifier = Modifier
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(if (isAllSelected) RaqeemColors.SurfaceElevated else Color.Transparent)
                                 .border(
                                     1.dp,
-                                    if (isAllSelected) RaqeemColors.EmeraldGreen else Color.White.copy(alpha = 0.08f),
+                                    if (isAllSelected) RaqeemColors.EmeraldGreen else RaqeemColors.HairlineBorder,
                                     RoundedCornerShape(8.dp)
                                 )
                                 .clickable { onSelectCategoryFilter(null) }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "الكل",
@@ -160,15 +168,17 @@ fun HistoryTab(
                         }
                         Box(
                             modifier = Modifier
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(if (isSelected) catClr.copy(alpha = 0.15f) else Color.Transparent)
                                 .border(
                                     1.dp,
-                                    if (isSelected) catClr else Color.White.copy(alpha = 0.08f),
+                                    if (isSelected) catClr else RaqeemColors.HairlineBorder,
                                     RoundedCornerShape(8.dp)
                                 )
                                 .clickable { onSelectCategoryFilter(cat) }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,

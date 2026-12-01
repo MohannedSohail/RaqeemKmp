@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -47,8 +48,18 @@ import org.mohtech.app.core.haptics.HapticFeedbackType
 import org.mohtech.app.core.haptics.LocalRaqeemHaptics
 import org.mohtech.app.core.theme.RaqeemColors
 import org.mohtech.app.core.ui.RaqeemIcons
+import org.mohtech.app.core.ui.formatCurrencyAmount
 import org.mohtech.app.data.model.ExpenseCategory
 import org.mohtech.app.data.model.ExpenseItem
+
+private fun categoryTokenColor(category: ExpenseCategory): Color = when (category) {
+    ExpenseCategory.GROCERIES -> RaqeemColors.CatGroceries
+    ExpenseCategory.DINING -> RaqeemColors.CatDining
+    ExpenseCategory.TRANSPORT -> RaqeemColors.CatTransport
+    ExpenseCategory.BILLS -> RaqeemColors.CatBills
+    ExpenseCategory.HEALTH -> RaqeemColors.CatHealth
+    ExpenseCategory.GENERAL -> RaqeemColors.CatGeneral
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,7 +113,7 @@ fun ExpenseHistorySection(
                 CategoryChip(
                     title = category.arabicTitle,
                     isSelected = selectedCategory == category,
-                    categoryColor = Color(category.colorHex),
+                    categoryColor = categoryTokenColor(category),
                     onClick = { onSelectCategory(category) }
                 )
             }
@@ -208,11 +219,12 @@ private fun CategoryChip(
 
     Box(
         modifier = Modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(if (isSelected) RaqeemColors.SurfaceElevated else RaqeemColors.SurfaceCard)
             .border(
                 1.dp,
-                if (isSelected) categoryColor.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.06f),
+                if (isSelected) categoryColor.copy(alpha = 0.5f) else RaqeemColors.HairlineBorder,
                 RoundedCornerShape(10.dp)
             )
             .clickable(
@@ -223,7 +235,8 @@ private fun CategoryChip(
                     onClick()
                 }
             )
-            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -249,14 +262,14 @@ private fun ExpenseItemCard(
     onClick: () -> Unit = {},
     onDelete: () -> Unit
 ) {
-    val categoryColor = Color(item.category.colorHex)
+    val categoryColor = categoryTokenColor(item.category)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(RaqeemColors.SurfaceCard)
-            .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(16.dp))
+            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(bounded = true, color = RaqeemColors.EmeraldGreen),
@@ -321,7 +334,7 @@ private fun ExpenseItemCard(
                         } else if (item.split != null) {
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "• حصتك ${item.split.amountPerPerson} ${item.currency}",
+                                text = "• حصتك ${formatCurrencyAmount(item.split.amountPerPerson, item.currency)} ${item.currency}",
                                 color = RaqeemColors.ElectricCyan,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
@@ -336,7 +349,7 @@ private fun ExpenseItemCard(
                 Column(horizontalAlignment = Alignment.End) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = if (item.amount % 1.0 == 0.0) "${item.amount.toInt()}" else "${item.amount}",
+                            text = formatCurrencyAmount(item.amount, item.currency),
                             color = RaqeemColors.TextPrimary,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.SemiBold
@@ -382,7 +395,7 @@ private fun EmptyExpensesCard() {
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(RaqeemColors.SurfaceCard)
-            .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(16.dp))
+            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
             .padding(horizontal = 24.dp, vertical = 32.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -392,7 +405,7 @@ private fun EmptyExpensesCard() {
                     .size(52.dp)
                     .clip(CircleShape)
                     .background(RaqeemColors.SurfaceElevated)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape),
+                    .border(1.dp, RaqeemColors.HairlineBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 RaqeemIcons.MicWave(

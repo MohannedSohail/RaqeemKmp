@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -44,6 +45,8 @@ import org.mohtech.app.core.haptics.HapticKind
 import org.mohtech.app.core.haptics.LocalRaqeemHaptics
 import org.mohtech.app.core.theme.RaqeemColors
 import org.mohtech.app.core.ui.RaqeemIcons
+import org.mohtech.app.core.ui.RollingNumberTicker
+import org.mohtech.app.core.ui.formatCurrencyAmount
 import org.mohtech.app.data.model.ExpenseCategory
 import org.mohtech.app.feature.dashboard.ExpenseUiState
 import org.mohtech.app.feature.dashboard.ui.WeeklySpendingChart
@@ -102,18 +105,20 @@ fun ReportsTab(
                         val isSelected = state.selectedReportPeriod == period
                         Box(
                             modifier = Modifier
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(if (isSelected) RaqeemColors.SurfaceElevated else RaqeemColors.SurfaceCard)
                                 .border(
                                     1.dp,
-                                    if (isSelected) RaqeemColors.EmeraldGreen else Color.White.copy(alpha = 0.08f),
+                                    if (isSelected) RaqeemColors.EmeraldGreen else RaqeemColors.HairlineBorder,
                                     RoundedCornerShape(10.dp)
                                 )
                                 .clickable {
                                     haptics.perform(HapticKind.TICK)
                                     onSelectPeriod(period)
                                 }
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = period.title,
@@ -134,7 +139,7 @@ fun ReportsTab(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(RaqeemColors.SurfaceCard)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                    .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
                     .padding(18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -153,7 +158,6 @@ fun ReportsTab(
                         )
                     } else {
                         report.totalsByCurrency.forEach { (curr, total) ->
-                            val totalFormatted = if (total % 1.0 == 0.0) "${total.toInt()}" else "$total"
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -165,21 +169,13 @@ fun ReportsTab(
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Normal
                                 )
-                                Row(verticalAlignment = Alignment.Bottom) {
-                                    Text(
-                                        text = totalFormatted,
-                                        color = RaqeemColors.TextPrimary,
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = curr,
-                                        color = RaqeemColors.EmeraldGreen,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
+                                RollingNumberTicker(
+                                    value = total,
+                                    currency = curr,
+                                    showCurrencySymbol = false,
+                                    fontSize = 20,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
 
@@ -211,7 +207,7 @@ fun ReportsTab(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(RaqeemColors.SurfaceCard)
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                        .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
                         .padding(18.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -233,7 +229,7 @@ fun ReportsTab(
                                     ExpenseCategory.GENERAL -> RaqeemColors.CatGeneral
                                 }
                                 val pctInt = (summary.percentage * 100).toInt()
-                                val amtStr = if (summary.totalAmount % 1.0 == 0.0) "${summary.totalAmount.toInt()}" else "${summary.totalAmount}"
+                                val amtStr = formatCurrencyAmount(summary.totalAmount, currency)
 
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Row(
@@ -269,7 +265,7 @@ fun ReportsTab(
                                             .clip(RoundedCornerShape(3.dp))
                                     ) {
                                         drawRoundRect(
-                                            color = Color.White.copy(alpha = 0.06f),
+                                            color = RaqeemColors.SurfaceElevated,
                                             size = this.size,
                                             cornerRadius = CornerRadius(6f, 6f)
                                         )
@@ -294,7 +290,7 @@ fun ReportsTab(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(RaqeemColors.SurfaceCard)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                    .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
                     .padding(18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -351,7 +347,7 @@ fun ReportsTab(
                                 enabled = isExportEnabled,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(46.dp),
+                                    .height(48.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = RaqeemColors.SurfaceElevated,
@@ -383,7 +379,7 @@ fun ReportsTab(
                                     enabled = isExportEnabled,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(46.dp),
+                                        .height(48.dp),
                                     shape = RoundedCornerShape(12.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = RaqeemColors.SurfaceElevated,
@@ -458,7 +454,7 @@ fun ReportsTab(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(RaqeemColors.SurfaceElevated)
-                        .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
+                        .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(12.dp))
                         .padding(14.dp)
                 ) {
                     Row(
@@ -492,9 +488,9 @@ fun ReportsTab(
                         },
                         modifier = Modifier
                             .weight(1f)
-                            .height(46.dp),
+                            .height(48.dp),
                         shape = RoundedCornerShape(12.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, RaqeemColors.HairlineBorder),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = Color.Transparent,
                             contentColor = RaqeemColors.TextPrimary
@@ -511,7 +507,7 @@ fun ReportsTab(
                         },
                         modifier = Modifier
                             .weight(1f)
-                            .height(46.dp),
+                            .height(48.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = RaqeemColors.EmeraldGreen,

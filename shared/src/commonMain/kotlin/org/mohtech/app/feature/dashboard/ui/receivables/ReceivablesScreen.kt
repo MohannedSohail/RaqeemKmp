@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -66,6 +67,8 @@ import org.mohtech.app.core.haptics.LocalRaqeemHaptics
 import org.mohtech.app.core.theme.RaqeemColors
 import org.mohtech.app.core.ui.BackHandler
 import org.mohtech.app.core.ui.RaqeemIcons
+import org.mohtech.app.core.ui.RollingNumberTicker
+import org.mohtech.app.core.ui.formatCurrencyAmount
 import org.mohtech.app.data.accounting.AllocationComputation
 import org.mohtech.app.data.accounting.Money
 import org.mohtech.app.data.accounting.PartyBalanceSummary
@@ -198,7 +201,7 @@ fun ReceivablesScreen(
             )
 
             HorizontalDivider(
-                color = Color.White.copy(alpha = 0.08f),
+                color = RaqeemColors.HairlineBorder,
                 thickness = 1.dp
             )
 
@@ -333,7 +336,7 @@ private fun ReceivablesTopBar(
                     .size(48.dp)
                     .clip(CircleShape)
                     .background(RaqeemColors.SurfaceCard)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                    .border(1.dp, RaqeemColors.HairlineBorder, CircleShape)
                     .clickable(onClick = onBack),
                 contentAlignment = Alignment.Center
             ) {
@@ -355,9 +358,10 @@ private fun ReceivablesTopBar(
         // Export Excel Button
         Box(
             modifier = Modifier
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(RaqeemColors.SurfaceCard)
-                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(10.dp))
                 .clickable(onClick = onExportExcel)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center
@@ -442,7 +446,7 @@ private fun PartySummaryCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(RaqeemColors.SurfaceCard)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(16.dp)
     ) {
@@ -461,9 +465,9 @@ private fun PartySummaryCard(
 
                 val balanceText = when {
                     summary.netBalance > 0.0 ->
-                        "لك عنده ${formatDraftAmount(summary.netBalance, summary.currency)} ${summary.currency}"
+                        "لك عنده ${formatCurrencyAmount(summary.netBalance, summary.currency)} ${summary.currency}"
                     summary.netBalance < 0.0 ->
-                        "له عندك ${formatDraftAmount(-summary.netBalance, summary.currency)} ${summary.currency}"
+                        "له عندك ${formatCurrencyAmount(-summary.netBalance, summary.currency)} ${summary.currency}"
                     else -> "الحساب متطابق (خالص)"
                 }
                 val balanceColor = when {
@@ -481,12 +485,12 @@ private fun PartySummaryCard(
 
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "المسدد: ${formatDraftAmount(summary.totalSettledToMe, summary.currency)} ${summary.currency}",
+                    text = "المسدد: ${formatCurrencyAmount(summary.totalSettledToMe, summary.currency)} ${summary.currency}",
                     color = RaqeemColors.TextSecondary,
                     fontSize = 12.sp
                 )
                 Text(
-                    text = "من إجمالي: ${formatDraftAmount(summary.totalReceivable, summary.currency)} ${summary.currency}",
+                    text = "من إجمالي: ${formatCurrencyAmount(summary.totalReceivable, summary.currency)} ${summary.currency}",
                     color = RaqeemColors.TextTertiary,
                     fontSize = 11.sp
                 )
@@ -539,7 +543,7 @@ private fun PartyDetailView(
                     .padding(top = 12.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(RaqeemColors.SurfaceElevated)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                    .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
                     .padding(16.dp)
             ) {
                 Row(
@@ -553,10 +557,11 @@ private fun PartyDetailView(
                             color = RaqeemColors.TextSecondary,
                             fontSize = 12.sp
                         )
-                        Text(
-                            text = "${formatDraftAmount(totalRemaining, targetCurrency)} $targetCurrency",
+                        RollingNumberTicker(
+                            value = totalRemaining,
+                            currency = targetCurrency,
                             color = if (totalRemaining > 0.0) RaqeemColors.EmeraldGreen else RaqeemColors.TextPrimary,
-                            fontSize = 22.sp,
+                            fontSize = 22,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -564,6 +569,7 @@ private fun PartyDetailView(
                     if (totalRemaining > 0.0) {
                         Button(
                             onClick = onRequestSettleAll,
+                            modifier = Modifier.heightIn(min = 48.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = RaqeemColors.EmeraldGreen,
                                 contentColor = RaqeemColors.BackgroundSlate
@@ -588,15 +594,17 @@ private fun PartyDetailView(
                     val isSelected = filter == activeFilter
                     Box(
                         modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (isSelected) RaqeemColors.EmeraldGreen.copy(alpha = 0.2f) else RaqeemColors.SurfaceCard)
                             .border(
                                 1.dp,
-                                if (isSelected) RaqeemColors.EmeraldGreen else Color.White.copy(alpha = 0.08f),
+                                if (isSelected) RaqeemColors.EmeraldGreen else RaqeemColors.HairlineBorder,
                                 RoundedCornerShape(10.dp)
                             )
                             .clickable { onFilterChange(filter) }
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = filter.title,
@@ -668,7 +676,7 @@ private fun AllocationDetailRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(RaqeemColors.SurfaceCard)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(14.dp))
             .padding(14.dp)
     ) {
         Row(
@@ -730,7 +738,7 @@ private fun AllocationDetailRow(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "المستحق: ${formatDraftAmount(computation.totalAmount, computation.currency)} ${computation.currency} (المسدد: ${formatDraftAmount(computation.settledAmount, computation.currency)})",
+                        text = "المستحق: ${formatCurrencyAmount(computation.totalAmount, computation.currency)} ${computation.currency} (المسدد: ${formatCurrencyAmount(computation.settledAmount, computation.currency)})",
                         color = RaqeemColors.TextSecondary,
                         fontSize = 12.sp
                     )
@@ -769,7 +777,7 @@ private fun AllocationDetailRow(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(RaqeemColors.ElectricCyan.copy(alpha = 0.12f))
-                                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                                .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(8.dp))
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             RaqeemIcons.Receipt(size = 12.dp, tint = RaqeemColors.ElectricCyan)
@@ -854,7 +862,7 @@ private fun RecordSettlementBottomSheet(
                     focusedTextColor = RaqeemColors.TextPrimary,
                     unfocusedTextColor = RaqeemColors.TextPrimary,
                     focusedBorderColor = RaqeemColors.EmeraldGreen,
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.12f)
+                    unfocusedBorderColor = RaqeemColors.HairlineBorder
                 )
             )
 
@@ -869,7 +877,7 @@ private fun RecordSettlementBottomSheet(
                     focusedTextColor = RaqeemColors.TextPrimary,
                     unfocusedTextColor = RaqeemColors.TextPrimary,
                     focusedBorderColor = RaqeemColors.EmeraldGreen,
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.12f)
+                    unfocusedBorderColor = RaqeemColors.HairlineBorder
                 )
             )
 
@@ -888,7 +896,9 @@ private fun RecordSettlementBottomSheet(
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = RaqeemColors.TextSecondary)
                 ) {
@@ -903,12 +913,14 @@ private fun RecordSettlementBottomSheet(
                             return@Button
                         }
                         if (parsed > target.remainingAmount) {
-                            errorMessage = "المبلغ المطلوب (${formatDraftAmount(parsed, currency)}) يتجاوز المتبقي (${formatDraftAmount(target.remainingAmount, currency)})"
+                            errorMessage = "المبلغ المطلوب (${formatCurrencyAmount(parsed, currency)}) يتجاوز المتبقي (${formatCurrencyAmount(target.remainingAmount, currency)})"
                             return@Button
                         }
                         onConfirm(parsed, settledAtTimestamp, noteInput)
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = RaqeemColors.EmeraldGreen,
@@ -939,7 +951,7 @@ private fun VoidSettlementDialog(
                 .fillMaxWidth(0.85f)
                 .clip(RoundedCornerShape(20.dp))
                 .background(RaqeemColors.SurfaceElevated)
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+                .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(20.dp))
                 .clickable(enabled = false) {}
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -963,7 +975,9 @@ private fun VoidSettlementDialog(
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = RaqeemColors.TextSecondary)
                 ) {
@@ -972,11 +986,13 @@ private fun VoidSettlementDialog(
 
                 Button(
                     onClick = onConfirm,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = RaqeemColors.CoralRose,
-                        contentColor = Color.White
+                        contentColor = RaqeemColors.BackgroundSlate
                     )
                 ) {
                     Text("إلغاء السداد", fontWeight = FontWeight.SemiBold)
@@ -1004,7 +1020,7 @@ private fun SettleAllDialog(
                 .fillMaxWidth(0.85f)
                 .clip(RoundedCornerShape(20.dp))
                 .background(RaqeemColors.SurfaceElevated)
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+                .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(20.dp))
                 .clickable(enabled = false) {}
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1028,7 +1044,9 @@ private fun SettleAllDialog(
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = RaqeemColors.TextSecondary)
                 ) {
@@ -1037,7 +1055,9 @@ private fun SettleAllDialog(
 
                 Button(
                     onClick = onConfirm,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = RaqeemColors.EmeraldGreen,

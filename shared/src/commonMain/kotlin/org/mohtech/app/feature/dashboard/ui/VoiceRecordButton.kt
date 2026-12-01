@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -15,7 +16,6 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,18 +26,39 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.mohtech.app.core.haptics.HapticKind
 import org.mohtech.app.core.haptics.LocalRaqeemHaptics
 import org.mohtech.app.core.theme.RaqeemColors
 
+fun computeVoiceButtonTargetScale(
+    isPressed: Boolean,
+    isRecording: Boolean
+): Float = when {
+    isPressed -> 0.90f
+    isRecording -> 1.12f
+    else -> 1.0f
+}
+
+fun clampVoiceAmplitude(amplitude: Float): Float {
+    if (!amplitude.isFinite()) return 0f
+    return amplitude.coerceIn(0f, 1f)
+}
+
 /**
  * VoiceRecordButton:
- * High-precision tactile voice input instrument.
- * Unslop & Performance Principles (Axis D2):
+ * High-precision hydraulic voice input instrument.
+ * Unslop & Performance Principles (Axis D2 / R5 / R6):
  * - Single-hue fintech brand color strictly: EmeraldGreen #00C48C (no multi-color neon haze).
- * - Spring expansion on recording state transition.
- * - Amplitude is read strictly in Draw Phase (drawBehind) to guarantee 60fps without recomposing button every frame.
+ * - Fixed 64.dp layout box; hydraulic press compression & spring expansion execute strictly
+ *   in Draw Phase via graphicsLayer to guarantee zero layout invalidation.
+ * - Damped amplitude is read strictly in Draw Phase (drawBehind) to guarantee 60fps without
+ *   recomposing the button every frame.
  * - Start/stop haptic feedback via RaqeemHaptics.
  */
 @Composable
@@ -48,28 +69,43 @@ fun VoiceRecordButton(
     modifier: Modifier = Modifier
 ) {
     val haptics = LocalRaqeemHaptics.current
-    val currentAmpState = rememberUpdatedState(amplitude)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
 
-    // Spring expansion for tactile state transition
-    val springScale by animateFloatAsState(
-        targetValue = if (isRecording) 1.12f else 1.0f,
+    val scaleState = animateFloatAsState(
+        targetValue = computeVoiceButtonTargetScale(
+            isPressed = isPressed,
+            isRecording = isRecording
+        ),
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
+            stiffness = Spring.StiffnessMediumLow
         ),
         label = "micSpringScale"
     )
+
+    val dampedAmplitudeState = animateFloatAsState(
+        targetValue = if (isRecording) clampVoiceAmplitude(amplitude) else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "micDampedAmplitude"
+    )
+
+    val a11yDescription = if (isRecording) "إيقاف التسجيل الصوتي" else "بدء التسجيل الصوتي"
 
     Box(
         modifier = modifier
             .size(92.dp)
             .drawBehind {
-                // DRAW PHASE: read amplitude here to eliminate per-frame recomposition
-                val amp = currentAmpState.value.coerceIn(0f, 1f)
+                // DRAW PHASE: read damped amplitude & scale strictly here to eliminate per-frame recompositions
+                val amp = dampedAmplitudeState.value
+                val currentScale = scaleState.value
                 val centerOffset = Offset(size.width / 2f, size.height / 2f)
-                val baseRadius = (32.dp.toPx()) * springScale
+                val baseRadius = 32.dp.toPx() * currentScale
 
-                if (isRecording) {
+                if (isRecording || amp > 0.01f) {
                     // Outer quiet wave ring 1
                     val ring1Radius = baseRadius + (14.dp.toPx() * amp)
                     drawCircle(
@@ -90,20 +126,30 @@ fun VoiceRecordButton(
             },
         contentAlignment = Alignment.Center
     ) {
-        // Core Tactile Mic Trigger: Single brand hue (EmeraldGreen)
+        // Core Tactile Mic Trigger: Fixed 64.dp layout box with Draw-Phase graphicsLayer scaling
         Box(
             modifier = Modifier
-                .size(64.dp * springScale)
+                .size(64.dp)
+                .graphicsLayer {
+                    val s = scaleState.value
+                    scaleX = s
+                    scaleY = s
+                }
                 .clip(CircleShape)
                 .background(RaqeemColors.EmeraldGreen)
                 .border(
                     1.dp,
-                    Color.White.copy(alpha = 0.20f),
+                    RaqeemColors.HairlineBorder,
                     CircleShape
                 )
+                .semantics {
+                    role = Role.Button
+                    contentDescription = a11yDescription
+                }
                 .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = interactionSource,
                     indication = ripple(bounded = true, color = RaqeemColors.BackgroundSlate),
+                    role = Role.Button,
                     onClick = {
                         haptics.perform(HapticKind.CONFIRM)
                         onRecordToggle()
@@ -129,41 +175,57 @@ private fun MicGlyph(
         val w = size.width
         val h = size.height
 
-        // Top capsule (microphone head)
-        drawRoundRect(
-            color = tint,
-            topLeft = Offset(w * 0.35f, h * 0.16f),
-            size = Size(w * 0.30f, h * 0.44f),
-            cornerRadius = CornerRadius(w * 0.15f, w * 0.15f)
-        )
+        if (isRecording) {
+            // Active recording state: crisp rounded stop square inside subtle concentric ring
+            drawCircle(
+                color = tint.copy(alpha = 0.25f),
+                radius = w * 0.44f,
+                center = Offset(w * 0.5f, h * 0.5f),
+                style = Stroke(width = 1.5.dp.toPx())
+            )
+            drawRoundRect(
+                color = tint,
+                topLeft = Offset(w * 0.29f, h * 0.29f),
+                size = Size(w * 0.42f, h * 0.42f),
+                cornerRadius = CornerRadius(w * 0.10f, w * 0.10f)
+            )
+        } else {
+            // Top capsule (microphone head)
+            drawRoundRect(
+                color = tint,
+                topLeft = Offset(w * 0.35f, h * 0.16f),
+                size = Size(w * 0.30f, h * 0.44f),
+                cornerRadius = CornerRadius(w * 0.15f, w * 0.15f)
+            )
 
-        // Bottom cradle arc
-        drawArc(
-            color = tint,
-            startAngle = 0f,
-            sweepAngle = 180f,
-            useCenter = false,
-            topLeft = Offset(w * 0.24f, h * 0.32f),
-            size = Size(w * 0.52f, h * 0.36f),
-            style = Stroke(width = sw, cap = StrokeCap.Round)
-        )
+            // Bottom cradle arc
+            drawArc(
+                color = tint,
+                startAngle = 0f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = Offset(w * 0.24f, h * 0.32f),
+                size = Size(w * 0.52f, h * 0.36f),
+                style = Stroke(width = sw, cap = StrokeCap.Round)
+            )
 
-        // Vertical stem
-        drawLine(
-            color = tint,
-            start = Offset(w * 0.5f, h * 0.68f),
-            end = Offset(w * 0.5f, h * 0.84f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
+            // Vertical stem
+            drawLine(
+                color = tint,
+                start = Offset(w * 0.5f, h * 0.68f),
+                end = Offset(w * 0.5f, h * 0.84f),
+                strokeWidth = sw,
+                cap = StrokeCap.Round
+            )
 
-        // Base foot
-        drawLine(
-            color = tint,
-            start = Offset(w * 0.34f, h * 0.84f),
-            end = Offset(w * 0.66f, h * 0.84f),
-            strokeWidth = sw,
-            cap = StrokeCap.Round
-        )
+            // Base foot
+            drawLine(
+                color = tint,
+                start = Offset(w * 0.34f, h * 0.84f),
+                end = Offset(w * 0.66f, h * 0.84f),
+                strokeWidth = sw,
+                cap = StrokeCap.Round
+            )
+        }
     }
 }

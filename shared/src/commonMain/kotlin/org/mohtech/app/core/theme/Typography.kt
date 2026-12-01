@@ -43,11 +43,32 @@ fun createRaqeemTypography(cairoFont: FontFamily): Typography {
             lineHeight = 36.sp,
             color = RaqeemColors.TextPrimary
         ),
+        displaySmall = TextStyle(
+            fontFamily = cairoFont,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 22.sp,
+            lineHeight = 32.sp,
+            color = RaqeemColors.TextPrimary
+        ),
+        headlineLarge = TextStyle(
+            fontFamily = cairoFont,
+            fontWeight = FontWeight.Bold,
+            fontSize = 24.sp,
+            lineHeight = 34.sp,
+            color = RaqeemColors.TextPrimary
+        ),
         headlineMedium = TextStyle(
             fontFamily = cairoFont,
             fontWeight = FontWeight.SemiBold,
             fontSize = 20.sp,
             lineHeight = 30.sp,
+            color = RaqeemColors.TextPrimary
+        ),
+        headlineSmall = TextStyle(
+            fontFamily = cairoFont,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 18.sp,
+            lineHeight = 26.sp,
             color = RaqeemColors.TextPrimary
         ),
         titleLarge = TextStyle(
@@ -64,6 +85,13 @@ fun createRaqeemTypography(cairoFont: FontFamily): Typography {
             lineHeight = 22.sp,
             color = RaqeemColors.TextPrimary
         ),
+        titleSmall = TextStyle(
+            fontFamily = cairoFont,
+            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp,
+            lineHeight = 20.sp,
+            color = RaqeemColors.TextPrimary
+        ),
         bodyLarge = TextStyle(
             fontFamily = cairoFont,
             fontWeight = FontWeight.Normal,
@@ -78,12 +106,26 @@ fun createRaqeemTypography(cairoFont: FontFamily): Typography {
             lineHeight = 20.sp,
             color = RaqeemColors.TextSecondary
         ),
+        bodySmall = TextStyle(
+            fontFamily = cairoFont,
+            fontWeight = FontWeight.Normal,
+            fontSize = 12.sp,
+            lineHeight = 18.sp,
+            color = RaqeemColors.TextSecondary
+        ),
         labelLarge = TextStyle(
             fontFamily = cairoFont,
             fontWeight = FontWeight.SemiBold,
             fontSize = 13.sp,
             lineHeight = 18.sp,
             color = RaqeemColors.TextPrimary
+        ),
+        labelMedium = TextStyle(
+            fontFamily = cairoFont,
+            fontWeight = FontWeight.Medium,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            color = RaqeemColors.TextSecondary
         ),
         labelSmall = TextStyle(
             fontFamily = cairoFont,

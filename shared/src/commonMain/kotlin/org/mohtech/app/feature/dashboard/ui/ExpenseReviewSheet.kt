@@ -169,7 +169,7 @@ fun ExpenseReviewSheet(
                     .width(36.dp)
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.12f))
+                    .background(RaqeemColors.HairlineBorder)
             )
         }
     ) {
@@ -205,7 +205,7 @@ fun ExpenseReviewSheet(
                         .size(48.dp)
                         .clip(CircleShape)
                         .background(RaqeemColors.SurfaceElevated)
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                        .border(1.dp, RaqeemColors.HairlineBorder, CircleShape)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = ripple(bounded = true, color = RaqeemColors.TextPrimary),
@@ -226,7 +226,7 @@ fun ExpenseReviewSheet(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(RaqeemColors.SurfaceElevated)
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                        .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(12.dp))
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -254,7 +254,7 @@ fun ExpenseReviewSheet(
                                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(RaqeemColors.SurfaceCard)
-                                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                                        .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(8.dp))
                                         .clickable {
                                             haptics.trigger(HapticFeedbackType.LightTick)
                                             isEditingRawText = !isEditingRawText
@@ -286,7 +286,7 @@ fun ExpenseReviewSheet(
                                             .sizeIn(minHeight = 48.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(RaqeemColors.SurfaceCard)
-                                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                                            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(8.dp))
                                             .padding(horizontal = 10.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -305,7 +305,7 @@ fun ExpenseReviewSheet(
                                             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(RaqeemColors.ElectricCyan.copy(alpha = 0.1f))
-                                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                                            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(8.dp))
                                             .clickable(enabled = rawSpokenText.isNotBlank()) {
                                                 haptics.trigger(HapticFeedbackType.LightTick)
                                                 isEditingRawText = false
@@ -346,15 +346,20 @@ fun ExpenseReviewSheet(
                         }
 
                         if (!isEditingRawText) {
-                            Text(
-                                text = if (rawSpokenText.isNotBlank()) "« $rawSpokenText »" else "لا يوجد نص — اضغط تعديل للكتابة",
-                                color = if (rawSpokenText.isNotBlank()) RaqeemColors.TextPrimary else RaqeemColors.TextTertiary,
-                                fontSize = 13.sp,
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .sizeIn(minHeight = 48.dp)
                                     .clickable { isEditingRawText = true }
-                                    .padding(vertical = 4.dp)
-                            )
+                                    .padding(vertical = 4.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Text(
+                                    text = if (rawSpokenText.isNotBlank()) "« $rawSpokenText »" else "لا يوجد نص — اضغط تعديل للكتابة",
+                                    color = if (rawSpokenText.isNotBlank()) RaqeemColors.TextPrimary else RaqeemColors.TextTertiary,
+                                    fontSize = 13.sp
+                                )
+                            }
                         } else {
                             OutlinedTextField(
                                 value = rawSpokenText,
@@ -368,7 +373,7 @@ fun ExpenseReviewSheet(
                                 shape = RoundedCornerShape(8.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = RaqeemColors.ElectricCyan,
-                                    unfocusedBorderColor = Color.White.copy(alpha = 0.08f),
+                                    unfocusedBorderColor = RaqeemColors.HairlineBorder,
                                     focusedTextColor = RaqeemColors.TextPrimary,
                                     unfocusedTextColor = RaqeemColors.TextPrimary
                                 )
@@ -386,7 +391,7 @@ fun ExpenseReviewSheet(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(RaqeemColors.SurfaceElevated)
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                        .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(12.dp))
                         .padding(20.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -470,7 +475,7 @@ fun ExpenseReviewSheet(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(RaqeemColors.SurfaceElevated)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                    .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(12.dp))
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Row(
@@ -498,7 +503,7 @@ fun ExpenseReviewSheet(
                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(RaqeemColors.SurfaceCard)
-                                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                                .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(10.dp))
                                 .clickable {
                                     haptics.trigger(HapticFeedbackType.LightTick)
                                     val pickKey = buildReceiptPickKey(
@@ -563,7 +568,7 @@ fun ExpenseReviewSheet(
                                     .size(48.dp)
                                     .clip(CircleShape)
                                     .background(RaqeemColors.CoralRose.copy(alpha = 0.14f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                                    .border(1.dp, RaqeemColors.HairlineBorder, CircleShape)
                                     .clickable {
                                         haptics.trigger(HapticFeedbackType.LightTick)
                                         handleRemoveReceipt()
@@ -746,7 +751,7 @@ private fun ReviewItemCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(RaqeemColors.SurfaceElevated)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
             .padding(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -774,7 +779,7 @@ private fun ReviewItemCard(
                         shape = RoundedCornerShape(10.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = RaqeemColors.EmeraldGreen,
-                            unfocusedBorderColor = Color.White.copy(alpha = 0.08f),
+                            unfocusedBorderColor = RaqeemColors.HairlineBorder,
                             focusedTextColor = RaqeemColors.TextPrimary,
                             unfocusedTextColor = RaqeemColors.TextPrimary
                         )
@@ -805,7 +810,7 @@ private fun ReviewItemCard(
                                 shape = RoundedCornerShape(10.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = RaqeemColors.EmeraldGreen,
-                                    unfocusedBorderColor = Color.White.copy(alpha = 0.08f),
+                                    unfocusedBorderColor = RaqeemColors.HairlineBorder,
                                     focusedTextColor = RaqeemColors.EmeraldGreen,
                                     unfocusedTextColor = RaqeemColors.EmeraldGreen
                                 )
@@ -848,18 +853,20 @@ private fun ReviewItemCard(
                     val catColor = categoryTokenColor(cat)
                     Box(
                         modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(if (isSelected) catColor.copy(alpha = 0.18f) else RaqeemColors.SurfaceCard)
                             .border(
                                 1.dp,
-                                if (isSelected) catColor else Color.White.copy(alpha = 0.08f),
+                                if (isSelected) catColor else RaqeemColors.HairlineBorder,
                                 RoundedCornerShape(8.dp)
                             )
                             .clickable {
                                 haptics.trigger(HapticFeedbackType.LightTick)
                                 draft.category = cat
                             }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
@@ -881,7 +888,7 @@ private fun ReviewItemCard(
             }
 
             // Split / Allocations Section Header Toggle
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f), thickness = 1.dp)
+            HorizontalDivider(color = RaqeemColors.HairlineBorder, thickness = 1.dp)
 
             Row(
                 modifier = Modifier
@@ -928,7 +935,7 @@ private fun ReviewItemCard(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
                         .background(RaqeemColors.SurfaceCard)
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                        .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(10.dp))
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -954,7 +961,7 @@ private fun ReviewItemCard(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
                         .background(RaqeemColors.AmberWarning.copy(alpha = 0.14f))
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                        .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(8.dp))
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -1013,7 +1020,7 @@ private fun ReviewItemCard(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(RaqeemColors.SurfaceCard)
-                                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                                .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(10.dp))
                                 .padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1029,7 +1036,7 @@ private fun ReviewItemCard(
                                 shape = RoundedCornerShape(8.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = RaqeemColors.ElectricCyan,
-                                    unfocusedBorderColor = Color.White.copy(alpha = 0.08f),
+                                    unfocusedBorderColor = RaqeemColors.HairlineBorder,
                                     focusedTextColor = RaqeemColors.TextPrimary,
                                     unfocusedTextColor = RaqeemColors.TextPrimary
                                 )
@@ -1087,7 +1094,7 @@ private fun ReviewItemCard(
                                 shape = RoundedCornerShape(8.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = RaqeemColors.ElectricCyan,
-                                    unfocusedBorderColor = Color.White.copy(alpha = 0.08f),
+                                    unfocusedBorderColor = RaqeemColors.HairlineBorder,
                                     focusedTextColor = RaqeemColors.TextPrimary,
                                     unfocusedTextColor = RaqeemColors.TextPrimary
                                 )
@@ -1146,7 +1153,7 @@ private fun ReviewItemCard(
                             .sizeIn(minHeight = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(RaqeemColors.SurfaceCard)
-                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(8.dp))
                             .clickable {
                                 val newId = "alloc_${Clock.System.now().toEpochMilliseconds()}_${ReceivablesLedger.nextRefNo()}"
                                 draft.allocations.add(

@@ -53,6 +53,7 @@ import org.mohtech.app.core.haptics.HapticKind
 import org.mohtech.app.core.haptics.LocalRaqeemHaptics
 import org.mohtech.app.core.theme.RaqeemColors
 import org.mohtech.app.core.ui.RaqeemIcons
+import org.mohtech.app.core.ui.formatCurrencyAmount
 import org.mohtech.app.data.model.ExpenseCategory
 import org.mohtech.app.data.model.ExpenseItem
 import org.mohtech.app.feature.dashboard.CardAction
@@ -161,7 +162,7 @@ fun ConfirmActionDialog(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(24.dp))
                             .background(RaqeemColors.SurfaceCard)
-                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(24.dp))
+                            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(24.dp))
                             .padding(24.dp)
                     ) {
                         Column(
@@ -232,7 +233,7 @@ fun ConfirmActionDialog(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(RaqeemColors.SurfaceElevated)
-                                    .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(14.dp))
+                                    .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(14.dp))
                                     .padding(14.dp)
                             ) {
                                 Row(
@@ -273,7 +274,7 @@ fun ConfirmActionDialog(
                                         }
                                     }
 
-                                    val amtFormatted = if (item.amount % 1.0 == 0.0) "${item.amount.toInt()}" else "${item.amount}"
+                                    val amtFormatted = formatCurrencyAmount(item.amount, item.currency)
                                     Text(
                                         text = "$amtFormatted ${item.currency}",
                                         color = if (isDelete) RaqeemColors.CoralRose else RaqeemColors.EmeraldGreen,
@@ -295,9 +296,9 @@ fun ConfirmActionDialog(
                                     onClick = { triggerDismiss() },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(46.dp),
+                                        .height(48.dp),
                                     shape = RoundedCornerShape(12.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, RaqeemColors.HairlineBorder),
                                     colors = ButtonDefaults.outlinedButtonColors(
                                         containerColor = Color.Transparent,
                                         contentColor = RaqeemColors.TextSecondary
@@ -315,7 +316,7 @@ fun ConfirmActionDialog(
                                     onClick = { triggerConfirm(isDelete) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(46.dp),
+                                        .height(48.dp),
                                     shape = RoundedCornerShape(12.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = if (isDelete) RaqeemColors.CoralRose else RaqeemColors.EmeraldGreen,

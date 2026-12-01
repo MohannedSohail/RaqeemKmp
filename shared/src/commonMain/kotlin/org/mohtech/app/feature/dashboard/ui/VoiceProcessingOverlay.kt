@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -63,6 +64,7 @@ import org.mohtech.app.core.haptics.HapticFeedbackType
 import org.mohtech.app.core.haptics.LocalRaqeemHaptics
 import org.mohtech.app.core.theme.RaqeemColors
 import org.mohtech.app.core.ui.RaqeemIcons
+import org.mohtech.app.core.ui.formatCurrencyAmount
 import org.mohtech.app.data.model.ExpenseBatch
 import org.mohtech.app.feature.dashboard.ProcessingStage
 
@@ -121,7 +123,7 @@ fun VoiceProcessingOverlay(
                     .background(RaqeemColors.SurfaceCard)
                     .border(
                         width = 1.dp,
-                        color = Color.White.copy(alpha = 0.08f),
+                        color = RaqeemColors.HairlineBorder,
                         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
                     )
                     .navigationBarsPadding()
@@ -144,7 +146,7 @@ fun VoiceProcessingOverlay(
                         .width(36.dp)
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(Color.White.copy(alpha = 0.12f))
+                        .background(RaqeemColors.HairlineBorder)
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -212,6 +214,7 @@ fun VoiceProcessingOverlay(
                 if (stage != ProcessingStage.READY) {
                     Box(
                         modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -274,7 +277,7 @@ private fun ProcessingCentralGraphic(
 
             // Background quiet hairline ring
             drawArc(
-                color = Color.White.copy(alpha = 0.08f),
+                color = RaqeemColors.HairlineBorder,
                 startAngle = 0f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -363,7 +366,7 @@ private fun ProcessingStepIndicator(
     ) {
         for (i in 1..3) {
             val isCurrentOrCompleted = i <= step
-            val dotColor = if (isCurrentOrCompleted) RaqeemColors.EmeraldGreen else Color.White.copy(alpha = 0.15f)
+            val dotColor = if (isCurrentOrCompleted) RaqeemColors.EmeraldGreen else RaqeemColors.TextTertiary.copy(alpha = 0.35f)
 
             Box(
                 modifier = Modifier
@@ -373,8 +376,7 @@ private fun ProcessingStepIndicator(
             )
 
             if (i < 3) {
-                val lineProgress = if (step > i) 1f else if (step == i) 0.5f else 0f
-                val lineColor = if (step > i) RaqeemColors.EmeraldGreen else Color.White.copy(alpha = 0.10f)
+                val lineColor = if (step > i) RaqeemColors.EmeraldGreen else RaqeemColors.HairlineBorder
 
                 Box(
                     modifier = Modifier
@@ -419,7 +421,7 @@ private fun ProcessingResultPreview(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(RaqeemColors.SurfaceElevated)
-            .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(14.dp))
+            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(14.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         if (stage == ProcessingStage.READY && pendingBatch != null && pendingBatch.items.isNotEmpty()) {
@@ -436,7 +438,7 @@ private fun ProcessingResultPreview(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "${if (item.amount % 1.0 == 0.0) item.amount.toInt() else item.amount} ${item.currency}",
+                    text = "${formatCurrencyAmount(item.amount, item.currency)} ${item.currency}",
                     color = RaqeemColors.EmeraldGreen,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold

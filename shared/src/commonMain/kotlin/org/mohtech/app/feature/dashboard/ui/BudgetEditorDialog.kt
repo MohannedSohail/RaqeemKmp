@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +19,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +44,7 @@ import androidx.compose.ui.window.DialogProperties
 import org.mohtech.app.core.haptics.HapticKind
 import org.mohtech.app.core.haptics.LocalRaqeemHaptics
 import org.mohtech.app.core.theme.RaqeemColors
+import org.mohtech.app.core.ui.formatCurrencyAmount
 
 /**
  * BudgetEditorDialog:
@@ -58,7 +61,7 @@ fun BudgetEditorDialog(
 ) {
     val haptics = LocalRaqeemHaptics.current
     val initialText = if (currentBudget > 0.0) {
-        if (currentBudget % 1.0 == 0.0) "${currentBudget.toInt()}" else "$currentBudget"
+        formatCurrencyAmount(currentBudget, currency)
     } else ""
 
     var inputBudget by remember { mutableStateOf(initialText) }
@@ -88,7 +91,7 @@ fun BudgetEditorDialog(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp))
                     .background(RaqeemColors.SurfaceCard)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(24.dp))
+                    .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(24.dp))
                     .padding(24.dp)
             ) {
                 Column(
@@ -118,7 +121,7 @@ fun BudgetEditorDialog(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
                             .background(RaqeemColors.SurfaceElevated)
-                            .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(16.dp))
+                            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
                             .padding(vertical = 16.dp, horizontal = 20.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
@@ -129,11 +132,13 @@ fun BudgetEditorDialog(
                                 val clean = newVal.filter { it in '0'..'9' || it == '.' }
                                 inputBudget = clean
                             },
-                            textStyle = TextStyle(
-                                color = RaqeemColors.TextPrimary,
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
+                            textStyle = LocalTextStyle.current.merge(
+                                TextStyle(
+                                    color = RaqeemColors.TextPrimary,
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
                             ),
                             cursorBrush = SolidColor(RaqeemColors.EmeraldGreen),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -159,11 +164,12 @@ fun BudgetEditorDialog(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (isSelected) RaqeemColors.SurfaceElevated else Color.Transparent)
                                     .border(
                                         1.dp,
-                                        if (isSelected) RaqeemColors.EmeraldGreen else Color.White.copy(alpha = 0.08f),
+                                        if (isSelected) RaqeemColors.EmeraldGreen else RaqeemColors.HairlineBorder,
                                         RoundedCornerShape(10.dp)
                                     )
                                     .clickable {
@@ -194,9 +200,9 @@ fun BudgetEditorDialog(
                             onClick = onDismiss,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp),
+                                .height(48.dp),
                             shape = RoundedCornerShape(12.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, RaqeemColors.HairlineBorder),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 containerColor = Color.Transparent,
                                 contentColor = RaqeemColors.TextSecondary
@@ -213,7 +219,7 @@ fun BudgetEditorDialog(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp),
+                                .height(48.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = RaqeemColors.EmeraldGreen,

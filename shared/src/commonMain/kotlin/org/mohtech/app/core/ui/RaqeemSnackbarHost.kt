@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -124,7 +125,7 @@ private fun RaqeemSnackbarItem(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(RaqeemColors.SurfaceElevated)
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(14.dp))
     ) {
         Column {
             Row(
@@ -159,6 +160,7 @@ private fun RaqeemSnackbarItem(
                     Spacer(modifier = Modifier.width(12.dp))
                     Box(
                         modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -168,7 +170,8 @@ private fun RaqeemSnackbarItem(
                                     data.onDismiss.invoke()
                                 }
                             )
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = data.actionLabel,

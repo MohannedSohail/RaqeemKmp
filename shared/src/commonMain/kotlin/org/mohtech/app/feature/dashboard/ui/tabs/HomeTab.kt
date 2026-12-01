@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -106,19 +106,25 @@ fun HomeTab(
                 )
 
                 if (state.recentExpenses.size > 5) {
-                    Text(
-                        text = "عرض الكل",
-                        color = RaqeemColors.EmeraldGreen,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                    Box(
                         modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = ripple(color = RaqeemColors.EmeraldGreen.copy(alpha = 0.2f)),
                                 onClick = onShowAllHistory
                             )
-                            .padding(4.dp)
-                    )
+                            .padding(horizontal = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "عرض الكل",
+                            color = RaqeemColors.EmeraldGreen,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
             }
         }
@@ -174,14 +180,12 @@ fun ReceivablesSummaryCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val formattedAmount = if (totalRemaining % 1.0 == 0.0) "${totalRemaining.toInt()}" else "$totalRemaining"
-
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
             .background(RaqeemColors.SurfaceCard)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+            .border(1.dp, RaqeemColors.HairlineBorder, androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .padding(16.dp)
     ) {
@@ -221,7 +225,7 @@ fun ReceivablesSummaryCard(
                 modifier = Modifier
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
                     .background(RaqeemColors.SurfaceElevated)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                    .border(1.dp, RaqeemColors.HairlineBorder, androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(

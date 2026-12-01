@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,7 +78,7 @@ fun PoliteFallbackSheet(
                     .width(36.dp)
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.12f))
+                    .background(RaqeemColors.HairlineBorder)
             )
         }
     ) {
@@ -112,10 +113,10 @@ fun PoliteFallbackSheet(
 
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(RaqeemColors.SurfaceElevated)
-                        .border(1.dp, Color.White.copy(alpha = 0.06f), CircleShape)
+                        .border(1.dp, RaqeemColors.HairlineBorder, CircleShape)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = ripple(bounded = true, color = RaqeemColors.TextPrimary),
@@ -164,7 +165,7 @@ fun PoliteFallbackSheet(
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = RaqeemColors.EmeraldGreen,
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.08f),
+                    unfocusedBorderColor = RaqeemColors.HairlineBorder,
                     focusedTextColor = RaqeemColors.TextPrimary,
                     unfocusedTextColor = RaqeemColors.TextPrimary,
                     focusedContainerColor = RaqeemColors.SurfaceElevated,
@@ -192,14 +193,16 @@ fun PoliteFallbackSheet(
                 quickChips.forEach { (phrase, dotColor) ->
                     Box(
                         modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(RaqeemColors.SurfaceElevated)
-                            .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(10.dp))
+                            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(10.dp))
                             .clickable {
                                 onParseText(phrase)
                                 onDismiss()
                             }
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
@@ -225,6 +228,7 @@ fun PoliteFallbackSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .sizeIn(minHeight = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
                             onOpenManualDraft()

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +34,7 @@ import org.mohtech.app.core.haptics.HapticKind
 import org.mohtech.app.core.haptics.LocalRaqeemHaptics
 import org.mohtech.app.core.theme.RaqeemColors
 import org.mohtech.app.core.ui.RaqeemIcons
+import org.mohtech.app.core.ui.formatCurrencyAmount
 import org.mohtech.app.feature.dashboard.ExpenseUiState
 
 /**
@@ -88,7 +90,7 @@ fun SettingsTab(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(RaqeemColors.SurfaceCard)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                    .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(color = RaqeemColors.EmeraldGreen.copy(alpha = 0.15f)),
@@ -113,7 +115,7 @@ fun SettingsTab(
                         )
                         Text(
                             text = if (state.weeklyBudget > 0.0) {
-                                "${state.weeklyBudget.toInt()} ${state.activeCurrency}"
+                                "${formatCurrencyAmount(state.weeklyBudget, state.activeCurrency)} ${state.activeCurrency}"
                             } else {
                                 "غير محددة (اضغط للتعيين)"
                             },
@@ -134,7 +136,7 @@ fun SettingsTab(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(RaqeemColors.SurfaceCard)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                    .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
                     .padding(18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -154,11 +156,12 @@ fun SettingsTab(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (isSelected) RaqeemColors.SurfaceElevated else Color.Transparent)
                                     .border(
                                         1.dp,
-                                        if (isSelected) RaqeemColors.EmeraldGreen else Color.White.copy(alpha = 0.08f),
+                                        if (isSelected) RaqeemColors.EmeraldGreen else RaqeemColors.HairlineBorder,
                                         RoundedCornerShape(10.dp)
                                     )
                                     .clickable {
@@ -188,7 +191,7 @@ fun SettingsTab(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(RaqeemColors.SurfaceCard)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                    .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
                     .padding(18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -208,11 +211,12 @@ fun SettingsTab(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (isSelected) RaqeemColors.SurfaceElevated else Color.Transparent)
                                     .border(
                                         1.dp,
-                                        if (isSelected) RaqeemColors.EmeraldGreen else Color.White.copy(alpha = 0.08f),
+                                        if (isSelected) RaqeemColors.EmeraldGreen else RaqeemColors.HairlineBorder,
                                         RoundedCornerShape(10.dp)
                                     )
                                     .clickable {
@@ -242,7 +246,7 @@ fun SettingsTab(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(RaqeemColors.SurfaceCard)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                    .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
                     .padding(18.dp)
             ) {
                 Row(
@@ -266,6 +270,7 @@ fun SettingsTab(
 
                     Box(
                         modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(RaqeemColors.SurfaceElevated)
                             .border(1.dp, RaqeemColors.EmeraldGreen.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
@@ -273,7 +278,8 @@ fun SettingsTab(
                                 haptics.perform(HapticKind.TICK)
                                 onRequestMicPermission()
                             }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "فحص / طلب",
@@ -293,7 +299,7 @@ fun SettingsTab(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(RaqeemColors.SurfaceCard)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                    .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
                     .padding(18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -66,7 +66,7 @@ fun ReceiptThumbnailBox(
             .size(52.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(RaqeemColors.SurfaceCard)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(10.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(bounded = true, color = RaqeemColors.ElectricCyan),
@@ -128,7 +128,7 @@ fun ReceiptPreviewDialog(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
                     .background(RaqeemColors.SurfaceCard)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+                    .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(20.dp))
                     .clickable(enabled = false) {}
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -161,7 +161,7 @@ fun ReceiptPreviewDialog(
                                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(RaqeemColors.CoralRose.copy(alpha = 0.14f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                                    .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(10.dp))
                                     .clickable {
                                         onRemove()
                                         onDismiss()
@@ -186,7 +186,7 @@ fun ReceiptPreviewDialog(
                                 .size(48.dp)
                                 .clip(CircleShape)
                                 .background(RaqeemColors.SurfaceElevated)
-                                .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                                .border(1.dp, RaqeemColors.HairlineBorder, CircleShape)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = ripple(bounded = true, color = RaqeemColors.TextPrimary),
@@ -205,7 +205,7 @@ fun ReceiptPreviewDialog(
                         .heightIn(min = 240.dp, max = 460.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(RaqeemColors.BackgroundSlate)
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp)),
+                        .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     when (val current = previewState) {

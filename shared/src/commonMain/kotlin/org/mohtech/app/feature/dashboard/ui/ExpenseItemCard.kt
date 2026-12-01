@@ -55,6 +55,7 @@ import org.mohtech.app.core.haptics.HapticKind
 import org.mohtech.app.core.haptics.LocalRaqeemHaptics
 import org.mohtech.app.core.theme.RaqeemColors
 import org.mohtech.app.core.ui.RaqeemIcons
+import org.mohtech.app.core.ui.formatCurrencyAmount
 import org.mohtech.app.data.model.ExpenseCategory
 import org.mohtech.app.data.model.ExpenseItem
 
@@ -105,7 +106,7 @@ fun ExpenseItemCard(
     val borderColor = if (isHighlighted) {
         RaqeemColors.EmeraldGreen.copy(alpha = 0.5f)
     } else {
-        Color.White.copy(alpha = 0.08f)
+        RaqeemColors.HairlineBorder
     }
 
     val dismissState = rememberSwipeToDismissBoxState(
@@ -221,7 +222,7 @@ fun ExpenseItemCard(
                                     alloc.settlements.filter { it.voidedAt == null }.sumOf { it.amount }
                                 }
                                 val remaining = (totalAlloc - settledAlloc).coerceAtLeast(0.0)
-                                val remFormatted = if (remaining % 1.0 == 0.0) "${remaining.toInt()}" else "$remaining"
+                                val remFormatted = formatCurrencyAmount(remaining, item.currency)
                                 val badgeText = if (remaining <= 0.0) "مسدد" else "قيد التحصيل $remFormatted ${item.currency}"
                                 val badgeColor = if (remaining <= 0.0) RaqeemColors.EmeraldGreen else RaqeemColors.CoralRose
 
@@ -255,7 +256,7 @@ fun ExpenseItemCard(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(6.dp))
                                             .background(RaqeemColors.ElectricCyan.copy(alpha = 0.12f))
-                                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(6.dp))
+                                            .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(6.dp))
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
                                         RaqeemIcons.Receipt(size = 11.dp, tint = RaqeemColors.ElectricCyan)
@@ -273,7 +274,7 @@ fun ExpenseItemCard(
                 }
 
                 // Trailing: Amount and currency
-                val amtFormatted = if (item.amount % 1.0 == 0.0) "${item.amount.toInt()}" else "${item.amount}"
+                val amtFormatted = formatCurrencyAmount(item.amount, item.currency)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = amtFormatted,
@@ -302,7 +303,7 @@ fun ExpenseItemCard(
                 modifier = Modifier
                     .clip(RoundedCornerShape(14.dp))
                     .background(RaqeemColors.SurfaceElevated)
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                    .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(14.dp))
             ) {
                 DropdownMenuItem(
                     text = { Text("تكرار المصروف", color = RaqeemColors.TextPrimary, fontSize = 14.sp) },
@@ -354,11 +355,12 @@ fun ExpenseItemCard(
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
+                                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(if (isCurrent) catClr.copy(alpha = 0.2f) else RaqeemColors.SurfaceCard)
                                             .border(
                                                 1.dp,
-                                                if (isCurrent) catClr else Color.White.copy(alpha = 0.06f),
+                                                if (isCurrent) catClr else RaqeemColors.HairlineBorder,
                                                 RoundedCornerShape(8.dp)
                                             )
                                             .clickable {
@@ -409,7 +411,7 @@ fun ExpenseItemCard(
                     )
                 }
 
-                HorizontalDivider(color = Color.White.copy(alpha = 0.08f), thickness = 1.dp)
+                HorizontalDivider(color = RaqeemColors.HairlineBorder, thickness = 1.dp)
 
                 DropdownMenuItem(
                     text = { Text("حذف", color = RaqeemColors.CoralRose, fontSize = 14.sp) },
