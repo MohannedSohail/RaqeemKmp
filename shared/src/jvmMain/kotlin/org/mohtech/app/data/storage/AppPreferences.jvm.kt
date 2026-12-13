@@ -1,6 +1,10 @@
 package org.mohtech.app.data.storage
 
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Properties
 
 class JvmAppPreferences : AppPreferences {
@@ -53,8 +57,34 @@ class JvmAppPreferences : AppPreferences {
         save()
     }
 
+    @Synchronized
     private fun save() {
-        configFile.outputStream().use { properties.store(it, "Raqeem Config") }
+        val tempFile = File(configDir, "${configFile.name}.tmp")
+        try {
+            FileOutputStream(tempFile).use { fos ->
+                properties.store(fos, "Raqeem Config")
+                fos.flush()
+                fos.fd.sync()
+            }
+            try {
+                Files.move(
+                    tempFile.toPath(),
+                    configFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(
+                    tempFile.toPath(),
+                    configFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            }
+        } finally {
+            if (tempFile.exists()) {
+                tempFile.delete()
+            }
+        }
     }
 }
 

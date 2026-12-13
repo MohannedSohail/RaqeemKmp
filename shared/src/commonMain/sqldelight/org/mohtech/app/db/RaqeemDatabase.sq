@@ -1,0 +1,332 @@
+CREATE TABLE expenses (
+    id TEXT NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL,
+    amount REAL NOT NULL,
+    amount_minor INTEGER NOT NULL,
+    currency TEXT NOT NULL,
+    category TEXT NOT NULL,
+    timestamp INTEGER NOT NULL,
+    payer_id TEXT NOT NULL,
+    payer_name TEXT NOT NULL,
+    payer_is_current_user INTEGER NOT NULL DEFAULT 1,
+    split_json TEXT,
+    proof_type TEXT NOT NULL DEFAULT 'NONE',
+    proof_json TEXT,
+    raw_spoken_text TEXT NOT NULL DEFAULT '',
+    my_share REAL,
+    my_share_minor INTEGER,
+    effective_amount_minor INTEGER NOT NULL,
+    receipt_photo_path TEXT,
+    ref_no INTEGER NOT NULL DEFAULT 0,
+    deleted_at INTEGER,
+    record_type TEXT NOT NULL DEFAULT 'PERSONAL',
+    split_group_id TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_expenses_timestamp ON expenses(timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_expenses_category ON expenses(category);
+CREATE INDEX IF NOT EXISTS idx_expenses_deleted_at ON expenses(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_expenses_record_type ON expenses(record_type);
+CREATE INDEX IF NOT EXISTS idx_expenses_currency ON expenses(currency);
+
+CREATE TABLE ledger_allocations (
+    id TEXT NOT NULL PRIMARY KEY,
+    expense_id TEXT NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+    party_id TEXT NOT NULL,
+    party_name TEXT NOT NULL,
+    is_owed_to_me INTEGER NOT NULL DEFAULT 1,
+    amount REAL NOT NULL,
+    amount_minor INTEGER NOT NULL,
+    currency TEXT NOT NULL,
+    ref_no INTEGER NOT NULL DEFAULT 0,
+    note TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_ledger_allocations_expense_id ON ledger_allocations(expense_id);
+CREATE INDEX IF NOT EXISTS idx_ledger_allocations_party_id ON ledger_allocations(party_id);
+
+CREATE TABLE ledger_settlements (
+    id TEXT NOT NULL PRIMARY KEY,
+    allocation_id TEXT NOT NULL REFERENCES ledger_allocations(id) ON DELETE CASCADE,
+    expense_id TEXT NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+    ref_no INTEGER NOT NULL DEFAULT 0,
+    amount REAL NOT NULL,
+    amount_minor INTEGER NOT NULL,
+    settled_at INTEGER NOT NULL,
+    recorded_at INTEGER NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    voided_at INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS idx_ledger_settlements_allocation_id ON ledger_settlements(allocation_id);
+CREATE INDEX IF NOT EXISTS idx_ledger_settlements_expense_id ON ledger_settlements(expense_id);
+
+countExpenses:
+SELECT COUNT(*) FROM expenses;
+
+selectAllExpenses:
+SELECT * FROM expenses
+ORDER BY sort_order DESC, timestamp DESC;
+
+selectActiveExpenses:
+SELECT * FROM expenses
+WHERE deleted_at IS NULL
+ORDER BY sort_order DESC, timestamp DESC;
+
+selectExpenseById:
+SELECT * FROM expenses
+WHERE id = :id;
+
+selectActiveExpensesByCategory:
+SELECT * FROM expenses
+WHERE deleted_at IS NULL AND category = :category
+ORDER BY sort_order DESC, timestamp DESC;
+
+selectActiveExpensesSince:
+SELECT * FROM expenses
+WHERE deleted_at IS NULL AND timestamp >= :sinceTimestamp
+ORDER BY sort_order DESC, timestamp DESC;
+
+sumActiveEffectiveMinorSince:
+SELECT COALESCE(SUM(effective_amount_minor), 0)
+FROM expenses
+WHERE deleted_at IS NULL
+  AND record_type != 'RECEIVABLE'
+  AND timestamp >= :sinceTimestamp
+  AND (:currency = '' OR currency = :currency);
+
+upsertExpense {
+UPDATE expenses
+SET
+    title = :title,
+    amount = :amount,
+    amount_minor = :amount_minor,
+    currency = :currency,
+    category = :category,
+    timestamp = :timestamp,
+    payer_id = :payer_id,
+    payer_name = :payer_name,
+    payer_is_current_user = :payer_is_current_user,
+    split_json = :split_json,
+    proof_type = :proof_type,
+    proof_json = :proof_json,
+    raw_spoken_text = :raw_spoken_text,
+    my_share = :my_share,
+    my_share_minor = :my_share_minor,
+    effective_amount_minor = :effective_amount_minor,
+    receipt_photo_path = :receipt_photo_path,
+    ref_no = :ref_no,
+    deleted_at = :deleted_at,
+    record_type = :record_type,
+    split_group_id = :split_group_id,
+    sort_order = :sort_order
+WHERE id = :id;
+
+INSERT OR IGNORE INTO expenses(
+    id,
+    title,
+    amount,
+    amount_minor,
+    currency,
+    category,
+    timestamp,
+    payer_id,
+    payer_name,
+    payer_is_current_user,
+    split_json,
+    proof_type,
+    proof_json,
+    raw_spoken_text,
+    my_share,
+    my_share_minor,
+    effective_amount_minor,
+    receipt_photo_path,
+    ref_no,
+    deleted_at,
+    record_type,
+    split_group_id,
+    sort_order
+) VALUES (
+    :id,
+    :title,
+    :amount,
+    :amount_minor,
+    :currency,
+    :category,
+    :timestamp,
+    :payer_id,
+    :payer_name,
+    :payer_is_current_user,
+    :split_json,
+    :proof_type,
+    :proof_json,
+    :raw_spoken_text,
+    :my_share,
+    :my_share_minor,
+    :effective_amount_minor,
+    :receipt_photo_path,
+    :ref_no,
+    :deleted_at,
+    :record_type,
+    :split_group_id,
+    :sort_order
+);
+}
+
+updateExpenseSplitJson:
+UPDATE expenses
+SET split_json = :split_json
+WHERE id = :id;
+
+softDeleteExpenseById:
+UPDATE expenses
+SET deleted_at = :deletedAt
+WHERE id = :id;
+
+deleteExpenseById:
+DELETE FROM expenses
+WHERE id = :id;
+
+deleteAllExpenses:
+DELETE FROM expenses;
+
+maxSortOrder:
+SELECT COALESCE(MAX(sort_order), 0) FROM expenses;
+
+deleteAllocationsForExpense:
+DELETE FROM ledger_allocations
+WHERE expense_id = :expenseId;
+
+upsertAllocation {
+UPDATE ledger_allocations
+SET
+    expense_id = :expense_id,
+    party_id = :party_id,
+    party_name = :party_name,
+    is_owed_to_me = :is_owed_to_me,
+    amount = :amount,
+    amount_minor = :amount_minor,
+    currency = :currency,
+    ref_no = :ref_no,
+    note = :note
+WHERE id = :id;
+
+INSERT OR IGNORE INTO ledger_allocations(
+    id,
+    expense_id,
+    party_id,
+    party_name,
+    is_owed_to_me,
+    amount,
+    amount_minor,
+    currency,
+    ref_no,
+    note
+) VALUES (
+    :id,
+    :expense_id,
+    :party_id,
+    :party_name,
+    :is_owed_to_me,
+    :amount,
+    :amount_minor,
+    :currency,
+    :ref_no,
+    :note
+);
+}
+
+upsertSettlement {
+UPDATE ledger_settlements
+SET
+    allocation_id = :allocation_id,
+    expense_id = :expense_id,
+    ref_no = :ref_no,
+    amount = :amount,
+    amount_minor = :amount_minor,
+    settled_at = :settled_at,
+    recorded_at = :recorded_at,
+    note = :note,
+    voided_at = :voided_at
+WHERE id = :id;
+
+INSERT OR IGNORE INTO ledger_settlements(
+    id,
+    allocation_id,
+    expense_id,
+    ref_no,
+    amount,
+    amount_minor,
+    settled_at,
+    recorded_at,
+    note,
+    voided_at
+) VALUES (
+    :id,
+    :allocation_id,
+    :expense_id,
+    :ref_no,
+    :amount,
+    :amount_minor,
+    :settled_at,
+    :recorded_at,
+    :note,
+    :voided_at
+);
+}
+
+selectAllocationsForExpense:
+SELECT * FROM ledger_allocations
+WHERE expense_id = :expenseId;
+
+selectSettlementsForAllocation:
+SELECT * FROM ledger_settlements
+WHERE allocation_id = :allocationId
+ORDER BY settled_at ASC, recorded_at ASC;
+
+selectActiveLedgerAllocations:
+SELECT a.*
+FROM ledger_allocations a
+INNER JOIN expenses e ON e.id = a.expense_id
+WHERE e.deleted_at IS NULL
+ORDER BY e.sort_order DESC, e.timestamp DESC;
+
+sumOpenReceivablesMinorByCurrency:
+SELECT CAST(
+    COALESCE(
+        SUM(
+            MAX(
+                0,
+                a.amount_minor - COALESCE(
+                    (
+                        SELECT SUM(s.amount_minor)
+                        FROM ledger_settlements s
+                        WHERE s.allocation_id = a.id AND s.voided_at IS NULL
+                    ),
+                    0
+                )
+            )
+        ),
+        0
+    )
+    AS INTEGER
+)
+FROM ledger_allocations a
+INNER JOIN expenses e ON e.id = a.expense_id
+WHERE e.deleted_at IS NULL
+  AND a.is_owed_to_me = 1
+  AND a.currency = :currency;
+
+voidSettlementById:
+UPDATE ledger_settlements
+SET voided_at = :voidedAt
+WHERE id = :id;
+
+selectSortOrderById:
+SELECT sort_order FROM expenses
+WHERE id = :id;
+
+selectExpenseIdBySettlementId:
+SELECT expense_id FROM ledger_settlements
+WHERE id = :id;
