@@ -48,8 +48,14 @@ class ExpenseViewModel(
     private val parser: LocalDialectExpenseParser = LocalDialectExpenseParser(),
     private val transcriber: LocalSpeechTranscriber? = null,
     private val audioRecorder: RawAudioRecorder? = null,
-    private val playbackController: VoicePlaybackController? = null
+    private val playbackController: VoicePlaybackController? = null,
+    private val computeDispatcher: kotlinx.coroutines.CoroutineDispatcher? = null
 ) : ViewModel() {
+
+    private suspend fun <T> withCompute(block: () -> T): T {
+        val dispatcher = computeDispatcher
+        return if (dispatcher != null) kotlinx.coroutines.withContext(dispatcher) { block() } else block()
+    }
 
     private var processingJob: kotlinx.coroutines.Job? = null
     private var recordingStartTimeMs: Long = 0L
@@ -1030,19 +1036,23 @@ class ExpenseViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isExportingReport = true, exportErrorMessage = null) }
             try {
-                val report = _uiState.value.reportData ?: ReportBuilder.buildReport(
-                    cachedAllExpenses.ifEmpty { _uiState.value.recentExpenses },
-                    _uiState.value.selectedReportPeriod,
-                    _uiState.value.weekStartDay
-                )
-                val bytes = XlsxWriter.write(report)
-                val scope = ExportNamer.scopeForPeriod(_uiState.value.selectedReportPeriod)
-                val fileName = ExportNamer.generateFileName(
-                    type = "expenses",
-                    scope = scope,
-                    extension = "xlsx"
-                )
-                val path = writeExportFileToCache(fileName, bytes)
+                val report = withCompute {
+                    _uiState.value.reportData ?: ReportBuilder.buildReport(
+                        cachedAllExpenses.ifEmpty { _uiState.value.recentExpenses },
+                        _uiState.value.selectedReportPeriod,
+                        _uiState.value.weekStartDay
+                    )
+                }
+                val (bytes, path) = withCompute {
+                    val generatedBytes = XlsxWriter.write(report)
+                    val scope = ExportNamer.scopeForPeriod(_uiState.value.selectedReportPeriod)
+                    val fileName = ExportNamer.generateFileName(
+                        type = "expenses",
+                        scope = scope,
+                        extension = "xlsx"
+                    )
+                    generatedBytes to writeExportFileToCache(fileName, generatedBytes)
+                }
                 val actualFileName = path.substringAfterLast('/').substringAfterLast('\\')
                 _uiState.update {
                     it.copy(
@@ -1071,13 +1081,15 @@ class ExpenseViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isExportingReport = true, exportErrorMessage = null) }
             try {
-                val report = _uiState.value.reportData ?: ReportBuilder.buildReport(
-                    cachedAllExpenses.ifEmpty { _uiState.value.recentExpenses },
-                    _uiState.value.selectedReportPeriod,
-                    _uiState.value.weekStartDay
-                )
+                val report = withCompute {
+                    _uiState.value.reportData ?: ReportBuilder.buildReport(
+                        cachedAllExpenses.ifEmpty { _uiState.value.recentExpenses },
+                        _uiState.value.selectedReportPeriod,
+                        _uiState.value.weekStartDay
+                    )
+                }
                 val writer = PdfReportWriter()
-                val bytes = writer.generatePdf(report)
+                val bytes = withCompute { writer.generatePdf(report) }
                 if (bytes != null && bytes.isNotEmpty()) {
                     val scope = ExportNamer.scopeForPeriod(_uiState.value.selectedReportPeriod)
                     val fileName = ExportNamer.generateFileName(
@@ -1085,7 +1097,7 @@ class ExpenseViewModel(
                         scope = scope,
                         extension = "pdf"
                     )
-                    val path = writeExportFileToCache(fileName, bytes)
+                    val path = withCompute { writeExportFileToCache(fileName, bytes) }
                     val actualFileName = path.substringAfterLast('/').substringAfterLast('\\')
                     _uiState.update {
                         it.copy(
@@ -1124,13 +1136,15 @@ class ExpenseViewModel(
             _uiState.update { it.copy(isExportingReport = true, exportErrorMessage = null) }
             try {
                 val allExpenses = repository.getAllExpenses()
-                val bytes = XlsxWriter.writeReceivablesWorkbook(allExpenses)
-                val fileName = ExportNamer.generateFileName(
-                    type = "receivables",
-                    scope = "all",
-                    extension = "xlsx"
-                )
-                val path = writeExportFileToCache(fileName, bytes)
+                val (bytes, path) = withCompute {
+                    val generatedBytes = XlsxWriter.writeReceivablesWorkbook(allExpenses)
+                    val fileName = ExportNamer.generateFileName(
+                        type = "receivables",
+                        scope = "all",
+                        extension = "xlsx"
+                    )
+                    generatedBytes to writeExportFileToCache(fileName, generatedBytes)
+                }
                 val actualFileName = path.substringAfterLast('/').substringAfterLast('\\')
                 _uiState.update {
                     it.copy(

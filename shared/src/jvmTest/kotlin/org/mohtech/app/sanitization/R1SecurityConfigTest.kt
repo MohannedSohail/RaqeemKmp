@@ -220,4 +220,26 @@ class R1SecurityConfigTest {
             "ci.yml must not download obsolete unverified ggml-tiny-q5_1.bin"
         )
     }
+
+    @Test
+    fun performanceAndSizeSherpaLazyInitUnregisterAndNoReleaseUiTooling() {
+        val root = repoRoot()
+        val sherpa = File(root, "shared/src/androidMain/kotlin/org/mohtech/app/ai/whisper/AndroidSherpaTranscriber.kt").readText()
+        val isModelReadyBody = sherpa.substringAfter("override fun isModelReady()").substringBefore("override fun getInstalledModels()")
+        assertFalse(
+            isModelReadyBody.contains("ensureRecognizerLocked"),
+            "isModelReady() must not eagerly preload 125MB ONNX model at startup"
+        )
+        assertTrue(
+            sherpa.contains("unregisterComponentCallbacks"),
+            "AndroidSherpaTranscriber.release() must unregister trimCallbacks to prevent Context leak"
+        )
+
+        val sharedGradle = File(root, "shared/build.gradle.kts").readText()
+        val androidMainBlock = sharedGradle.substringAfter("androidMain.dependencies").substringBefore("commonMain.dependencies")
+        assertFalse(
+            androidMainBlock.contains("libs.compose.uiTooling)"),
+            "shared/build.gradle.kts must not bundle compose.uiTooling in androidMain release dependencies"
+        )
+    }
 }

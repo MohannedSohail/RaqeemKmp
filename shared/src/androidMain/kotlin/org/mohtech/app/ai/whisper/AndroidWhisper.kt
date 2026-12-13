@@ -7,11 +7,8 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.core.content.ContextCompat
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.mohtech.app.ai.audio.AudioProcessor
 import org.mohtech.app.data.storage.AndroidContextHolder
-import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
@@ -41,7 +38,6 @@ class AndroidRawAudioRecorder(
         onError: (SpeechError) -> Unit
     ) {
         if (!isRecordingState.compareAndSet(false, true)) {
-            // Already recording; ignore redundant start to prevent hardware contention
             return
         }
 
@@ -119,6 +115,11 @@ class AndroidRawAudioRecorder(
                     if (isRecordingState.get()) {
                         onError(SpeechError.AudioCapture)
                     }
+                } finally {
+                    isRecordingState.set(false)
+                    try {
+                        record.stop()
+                    } catch (_: Throwable) {}
                 }
             }
         } catch (_: SecurityException) {
@@ -198,286 +199,9 @@ class AndroidRawAudioRecorder(
     }
 }
 
-/**
- * AndroidLocalSpeechTranscriber:
- * 100% on-device Whisper STT engine with JNI bindings to whisper.cpp.
- * Runs on Dispatchers.Default and chunks audio exceeding 30s.
- */
-class AndroidLocalSpeechTranscriber(
-    private val context: Context? = null
-) : LocalSpeechTranscriber {
-
-    companion object {
-        @Volatile
-        private var isNativeLibraryLoaded = false
-        private var hasAttemptedLoad = false
-        private val modelExtractionLock = Any()
-        const val MIN_MODEL_SIZE_BYTES = 10_000_000L // GGML tiny is ~31MB
-
-        fun ensureNativeLibraryLoaded(): Boolean {
-            if (isNativeLibraryLoaded) return true
-            synchronized(this) {
-                if (isNativeLibraryLoaded) return true
-                try {
-                    System.loadLibrary("whisper")
-                    isNativeLibraryLoaded = true
-                } catch (_: UnsatisfiedLinkError) {
-                    isNativeLibraryLoaded = false
-                } catch (_: Throwable) {
-                    isNativeLibraryLoaded = false
-                }
-                hasAttemptedLoad = true
-                return isNativeLibraryLoaded
-            }
-        }
-
-        init {
-            ensureNativeLibraryLoaded()
-        }
-    }
-
-    // Native JNI functions for whisper.cpp bindings
-    private external fun initModel(modelPath: String): Long
-    private external fun freeModel(contextPtr: Long)
-    private external fun fullTranscribe(
-        contextPtr: Long,
-        numThreads: Int,
-        pcm: FloatArray,
-        prompt: String,
-        language: String,
-        translate: Boolean
-    ): String
-
-    private var activeContextPtr: Long = 0L
-    private val contextLock = Any()
-
-    private fun getModelFile(fileName: String): File? {
-        val appContext = context ?: AndroidContextHolder.context ?: return null
-        val modelsDir = File(appContext.filesDir, "models")
-        if (!modelsDir.exists()) {
-            modelsDir.mkdirs()
-        }
-
-        // Check if candidate or alternative tiny models already exist on disk
-        val candidate = File(modelsDir, fileName)
-        val candidatesToCheck = listOf(
-            candidate,
-            File(modelsDir, "ggml-tiny-q5_1.bin"),
-            File(modelsDir, "ggml-tiny.bin")
-        )
-        for (cand in candidatesToCheck) {
-            if (cand.exists() && cand.isFile && cand.length() >= MIN_MODEL_SIZE_BYTES) {
-                return cand
-            }
-        }
-
-        // Synchronize extraction so concurrent threads do not conflict
-        synchronized(modelExtractionLock) {
-            // Re-check after acquiring lock in case another thread already extracted it
-            for (cand in candidatesToCheck) {
-                if (cand.exists() && cand.isFile && cand.length() >= MIN_MODEL_SIZE_BYTES) {
-                    return cand
-                }
-            }
-
-            // Auto-extract model bundled inside APK assets (for Google Play distribution)
-            val assetPaths = linkedSetOf(
-                "models/$fileName",
-                fileName,
-                "models/ggml-tiny-q5_1.bin",
-                "ggml-tiny-q5_1.bin",
-                "models/ggml-tiny.bin",
-                "ggml-tiny.bin"
-            )
-            for (assetPath in assetPaths) {
-                val tempFile = File(modelsDir, "$fileName.${System.currentTimeMillis()}.${(1000..9999).random()}.tmp")
-                try {
-                    appContext.assets.open(assetPath).use { input ->
-                        tempFile.outputStream().use { output ->
-                            input.copyTo(output)
-                        }
-                    }
-                    if (tempFile.exists() && tempFile.length() >= MIN_MODEL_SIZE_BYTES) {
-                        if (candidate.exists()) candidate.delete()
-                        val renameSuccess = tempFile.renameTo(candidate)
-                        if (!renameSuccess || !candidate.exists()) {
-                            tempFile.copyTo(candidate, overwrite = true)
-                        }
-                        if (candidate.exists() && candidate.length() >= MIN_MODEL_SIZE_BYTES) {
-                            android.util.Log.i("AndroidWhisper", "Successfully extracted model from assets ($assetPath)")
-                            return candidate
-                        }
-                    }
-                } catch (_: Throwable) {
-                    // Asset path not found or extraction skipped, try next
-                } finally {
-                    try {
-                        if (tempFile.exists()) tempFile.delete()
-                    } catch (_: Throwable) {}
-                }
-            }
-
-            val rootCandidate = File(appContext.filesDir, fileName)
-            if (rootCandidate.exists() && rootCandidate.isFile && rootCandidate.length() >= MIN_MODEL_SIZE_BYTES) return rootCandidate
-            val extDir = appContext.getExternalFilesDir("models")
-            if (extDir != null) {
-                val extCandidate = File(extDir, fileName)
-                if (extCandidate.exists() && extCandidate.isFile && extCandidate.length() >= MIN_MODEL_SIZE_BYTES) return extCandidate
-            }
-            return null
-        }
-    }
-
-    override fun isModelReady(): Boolean {
-        if (!isNativeLibraryLoaded && !ensureNativeLibraryLoaded()) return false
-        val appContext = context ?: AndroidContextHolder.context ?: return false
-        val modelsDir = File(appContext.filesDir, "models")
-        val candidateQ5 = File(modelsDir, "ggml-tiny-q5_1.bin")
-        val candidateTiny = File(modelsDir, "ggml-tiny.bin")
-        if ((candidateQ5.exists() && candidateQ5.length() >= MIN_MODEL_SIZE_BYTES) ||
-            (candidateTiny.exists() && candidateTiny.length() >= MIN_MODEL_SIZE_BYTES)
-        ) {
-            return true
-        }
-
-        val assetCandidates = listOf(
-            "models/ggml-tiny-q5_1.bin",
-            "ggml-tiny-q5_1.bin",
-            "models/ggml-tiny.bin",
-            "ggml-tiny.bin"
-        )
-        for (path in assetCandidates) {
-            try {
-                appContext.assets.open(path).use {
-                    // Pre-extract in background so first user recording encounters zero latency
-                    thread(name = "Raqeem-Model-Extractor", isDaemon = true) {
-                        try {
-                            getModelFile("ggml-tiny-q5_1.bin")
-                        } catch (_: Throwable) {}
-                    }
-                    return true
-                }
-            } catch (_: Throwable) {
-            }
-        }
-        return false
-    }
-
-    override fun getInstalledModels(): List<InstalledModel> {
-        val defaultModel = "ggml-tiny-q5_1.bin"
-        val appContext = context ?: AndroidContextHolder.context
-        val modelFile = appContext?.let { File(File(it.filesDir, "models"), defaultModel) }
-        val isInstalled = modelFile != null && modelFile.exists() && modelFile.length() >= MIN_MODEL_SIZE_BYTES
-        val size = if (isInstalled && modelFile != null) modelFile.length() else 31_000_000L
-        return listOf(
-            InstalledModel(
-                id = "tiny",
-                name = "Whisper Tiny (Offline)",
-                fileName = defaultModel,
-                sizeBytes = size,
-                isInstalled = isInstalled,
-                isDefault = true
-            )
-        )
-    }
-
-    override suspend fun transcribe(
-        pcm16kMono: ShortArray,
-        config: WhisperModelConfig
-    ): TranscribeResult = withContext(Dispatchers.Default) {
-        if (pcm16kMono.isEmpty()) {
-            return@withContext TranscribeResult.Failure(SpeechError.EmptyResult)
-        }
-
-        // Apply Voice Activity Detection (VAD)
-        val vad = org.mohtech.app.ai.audio.VoiceActivityDetector()
-        val vadResult = vad.process(pcm16kMono)
-        val activePcm = when (vadResult) {
-            is org.mohtech.app.ai.audio.VadResult.Speech -> vadResult.trimmedPcm
-            is org.mohtech.app.ai.audio.VadResult.NoSpeech -> pcm16kMono
-        }
-
-        if (!isNativeLibraryLoaded && !ensureNativeLibraryLoaded()) {
-            return@withContext TranscribeResult.Failure(SpeechError.ModelMissing)
-        }
-
-        val modelFile = withContext(Dispatchers.IO) {
-            getModelFile(config.modelFileName)
-        }
-        if (modelFile == null || !modelFile.exists()) {
-            return@withContext TranscribeResult.Failure(SpeechError.ModelMissing)
-        }
-
-        try {
-            val ctxPtr = synchronized(contextLock) {
-                if (activeContextPtr == 0L) {
-                    activeContextPtr = initModel(modelFile.absolutePath)
-                }
-                activeContextPtr
-            }
-
-            if (ctxPtr == 0L) {
-                return@withContext TranscribeResult.Failure(SpeechError.ModelLoadFailed)
-            }
-
-            // Audio chunking for recordings > 30s
-            val chunks = AudioProcessor.chunkAudio(activePcm, AudioProcessor.SAMPLES_PER_30S_CHUNK)
-            val startTime = System.currentTimeMillis()
-            val textBuilder = StringBuilder()
-
-            for (chunk in chunks) {
-                val floatPcm = FloatArray(chunk.size) { i -> chunk[i].toFloat() / 32768.0f }
-                val segmentText = synchronized(contextLock) {
-                    if (activeContextPtr == 0L) {
-                        ""
-                    } else {
-                        fullTranscribe(
-                            contextPtr = activeContextPtr,
-                            numThreads = config.numThreads,
-                            pcm = floatPcm,
-                            prompt = config.initialPrompt,
-                            language = config.language,
-                            translate = config.translate
-                        )
-                    }
-                }
-                if (segmentText.isNotBlank()) {
-                    if (textBuilder.isNotEmpty()) textBuilder.append(" ")
-                    textBuilder.append(segmentText.trim())
-                }
-            }
-
-            val fullText = textBuilder.toString().trim()
-            val durationMs = System.currentTimeMillis() - startTime
-
-            if (fullText.isBlank()) {
-                TranscribeResult.Failure(SpeechError.EmptyResult)
-            } else {
-                TranscribeResult.Success(text = fullText, durationMs = durationMs)
-            }
-        } catch (_: OutOfMemoryError) {
-            TranscribeResult.Failure(SpeechError.OutOfMemory)
-        } catch (_: Throwable) {
-            TranscribeResult.Failure(SpeechError.TranscriptionFailed)
-        }
-    }
-
-    override fun release() {
-        synchronized(contextLock) {
-            if (activeContextPtr != 0L) {
-                try {
-                    freeModel(activeContextPtr)
-                } catch (_: Throwable) {
-                }
-                activeContextPtr = 0L
-            }
-        }
-    }
-}
-
 actual fun createLocalSpeechTranscriber(context: Any?): LocalSpeechTranscriber {
     val ctx = (context as? Context) ?: AndroidContextHolder.context
-    return AndroidLocalSpeechTranscriber(ctx)
+    return AndroidSherpaTranscriber(context = ctx)
 }
 
 actual fun createRawAudioRecorder(context: Any?): RawAudioRecorder {

@@ -17,8 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import org.mohtech.app.ai.audio.VoiceEngine
-import org.mohtech.app.ai.audio.createVoiceEngine
+import org.mohtech.app.ai.audio.createVoicePlaybackController
 import org.mohtech.app.ai.whisper.createLocalSpeechTranscriber
 import org.mohtech.app.ai.whisper.createRawAudioRecorder
 import org.mohtech.app.core.theme.RaqeemTheme
@@ -47,7 +46,6 @@ enum class AppDestination {
  */
 @Composable
 fun App(
-    voiceEngine: VoiceEngine? = null,
     onRequestMicPermission: (() -> Unit)? = null
 ) {
     val preferences = remember { createAppPreferences() }
@@ -62,13 +60,14 @@ fun App(
                 val repository = LocalExpenseRepository(storage, preferences)
                 val recorder = createRawAudioRecorder()
                 val transcriber = createLocalSpeechTranscriber()
-                val engine = voiceEngine ?: createVoiceEngine()
+                val playbackController = createVoicePlaybackController()
                 ExpenseViewModel(
                     repository = repository,
                     preferences = preferences,
-                    voiceEngine = engine,
                     transcriber = transcriber,
-                    audioRecorder = recorder
+                    audioRecorder = recorder,
+                    playbackController = playbackController,
+                    computeDispatcher = kotlinx.coroutines.Dispatchers.Default
                 )
             }
         }
