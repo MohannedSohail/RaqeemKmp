@@ -184,6 +184,92 @@ fun ReportsTab(
                             color = RaqeemColors.TextTertiary,
                             fontSize = 12.sp
                         )
+
+                        report.currencySummaries.forEach { (curr, sum) ->
+                            if (sum.receivableTotal > 0.0 || sum.payableTotal > 0.0) {
+                                Text(
+                                    text = "[$curr] مصروفي: ${formatCurrencyAmount(sum.myExpenseTotal, curr)} • لي: ${formatCurrencyAmount(sum.receivableTotal, curr)} • عليّ: ${formatCurrencyAmount(sum.payableTotal, curr)} • المسدد: ${formatCurrencyAmount(sum.settledTotal, curr)} • المتبقي: ${formatCurrencyAmount(sum.remainingTotal, curr)}",
+                                    color = RaqeemColors.TextSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Unified Expense & Debt Ledger Breakdown
+        if (report != null && report.unifiedRows.isNotEmpty()) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(RaqeemColors.SurfaceCard)
+                        .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
+                        .padding(18.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "سجل المصاريف والديون والسداد",
+                            color = RaqeemColors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        report.unifiedRows.forEach { row ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(RaqeemColors.SurfaceElevated)
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = if (row.isSubRow) "↳ ${row.title}" else row.title,
+                                        color = RaqeemColors.TextPrimary,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = if (row.isSubRow) "سطر فرعي" else row.dateAndDay,
+                                        color = RaqeemColors.TextTertiary,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                if (!row.isSubRow) {
+                                    Text(
+                                        text = "الكلي: ${formatCurrencyAmount(row.totalAmount, row.currency)} • حصتي: ${formatCurrencyAmount(row.myShare, row.currency)}",
+                                        color = RaqeemColors.TextSecondary,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                if (row.debtAmount > 0.0) {
+                                    Text(
+                                        text = "${row.partyName} (${row.direction.labelArabic}): ${formatCurrencyAmount(row.debtAmount, row.currency)} • المسدد: ${formatCurrencyAmount(row.settledAmount, row.currency)} • المتبقي: ${formatCurrencyAmount(row.remainingAmount, row.currency)} • ${row.status.labelArabic}",
+                                        color = RaqeemColors.EmeraldGreen,
+                                        fontSize = 11.sp
+                                    )
+                                    row.settlements.forEach { settle ->
+                                        val sLabel = if (settle.isVoided) {
+                                            "  • ${settle.dateAndDay}: ${formatCurrencyAmount(settle.amount, row.currency)} (ملغاة)"
+                                        } else {
+                                            "  • ${settle.dateAndDay}: سداد ${formatCurrencyAmount(settle.amount, row.currency)}"
+                                        }
+                                        Text(
+                                            text = sLabel,
+                                            color = if (settle.isVoided) RaqeemColors.CoralRose else RaqeemColors.TextTertiary,
+                                            fontSize = 10.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -11,6 +11,7 @@ import org.mohtech.app.data.model.Allocation
 import org.mohtech.app.data.model.DebtStatus
 import org.mohtech.app.data.model.ExpenseCategory
 import org.mohtech.app.data.model.ExpenseItem
+import org.mohtech.app.data.model.ExpenseRecordType
 import org.mohtech.app.data.model.ExpenseSplit
 import org.mohtech.app.data.model.Payer
 import org.mohtech.app.data.model.Settlement
@@ -196,6 +197,167 @@ class AccountingReportsTest {
         val hasArabicDay = listOf("السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة")
             .any { dateStrWithDay.startsWith(it) }
         assertTrue(hasArabicDay, "Formatted date must start with Arabic day name: $dateStrWithDay")
+    }
+
+    @Test
+    fun testUnifiedReportFullPartialVoidedMultiPartyMultiCurrencyAndPayable() {
+        val khaled = Payer(id = "user_khaled", name = "خالد", isCurrentUser = false)
+        val day1 = 1732000000000L // 2024-11-19
+        val day2 = day1 + 86_400_000L // 2024-11-20
+        val reportAsOf = day2 + 3600_000L
+        val afterReport = reportAsOf + 86_400_000L
+
+        // 1. Multi-party split (splitGroupId) in ILS: Total 120, myShare 40, Ahmad 50 (partial 20 + voided 10), Khaled 30 (full 30 + future 10 ignored)
+        val personalSplit = ExpenseItem(
+            id = "exp_grp_personal",
+            title = "عشاء مشترك",
+            amount = 120.0,
+            currency = "₪",
+            category = ExpenseCategory.DINING,
+            timestamp = day1,
+            payer = selfUser,
+            recordType = ExpenseRecordType.PERSONAL,
+            splitGroupId = "grp_dinner",
+            split = ExpenseSplit(
+                totalAmount = 120.0,
+                payer = selfUser,
+                participants = listOf(selfUser, ahmad, khaled),
+                amountPerPerson = 40.0,
+                allocations = emptyList()
+            ),
+            myShare = 40.0
+        )
+        val ahmadRec = ExpenseItem(
+            id = "exp_grp_ahmad",
+            title = "عشاء مشترك",
+            amount = 50.0,
+            currency = "₪",
+            category = ExpenseCategory.DINING,
+            timestamp = day1,
+            payer = selfUser,
+            recordType = ExpenseRecordType.RECEIVABLE,
+            splitGroupId = "grp_dinner",
+            split = ExpenseSplit(
+                totalAmount = 120.0,
+                payer = selfUser,
+                participants = listOf(selfUser, ahmad, khaled),
+                amountPerPerson = 40.0,
+                allocations = listOf(
+                    Allocation(
+                        id = "alloc_ahmad_1",
+                        party = ahmad,
+                        amount = 50.0,
+                        refNo = 101L,
+                        settlements = listOf(
+                            Settlement(id = "s_a_1", amount = 20.0, settledAt = day2, recordedAt = day2, refNo = 1001L),
+                            Settlement(id = "s_a_void", amount = 10.0, settledAt = day2, recordedAt = day2, voidedAt = day2 + 1000L, refNo = 1002L)
+                        )
+                    )
+                )
+            ),
+            myShare = 0.0
+        )
+        val khaledRec = ExpenseItem(
+            id = "exp_grp_khaled",
+            title = "عشاء مشترك",
+            amount = 30.0,
+            currency = "₪",
+            category = ExpenseCategory.DINING,
+            timestamp = day1,
+            payer = selfUser,
+            recordType = ExpenseRecordType.RECEIVABLE,
+            splitGroupId = "grp_dinner",
+            split = ExpenseSplit(
+                totalAmount = 120.0,
+                payer = selfUser,
+                participants = listOf(selfUser, ahmad, khaled),
+                amountPerPerson = 40.0,
+                allocations = listOf(
+                    Allocation(
+                        id = "alloc_khaled_1",
+                        party = khaled,
+                        amount = 30.0,
+                        refNo = 102L,
+                        settlements = listOf(
+                            Settlement(id = "s_k_1", amount = 30.0, settledAt = day2, recordedAt = day2, refNo = 1003L),
+                            // Future settlement after reportAsOf must NOT count toward status as of reportAsOf
+                            Settlement(id = "s_k_future", amount = 5.0, settledAt = afterReport, recordedAt = afterReport, refNo = 1004L)
+                        )
+                    )
+                )
+            ),
+            myShare = 0.0
+        )
+
+        // 2. PAYABLE in SAR (someone else paid 200, my share 80, unpaid)
+        val payableSar = ExpenseItem(
+            id = "exp_payable_sar",
+            title = "تذكرة سفر",
+            amount = 200.0,
+            currency = "SAR",
+            category = ExpenseCategory.TRANSPORT,
+            timestamp = day2,
+            payer = ahmad,
+            recordType = ExpenseRecordType.PAYABLE,
+            split = ExpenseSplit(
+                totalAmount = 200.0,
+                payer = ahmad,
+                participants = listOf(ahmad, selfUser),
+                amountPerPerson = 100.0,
+                allocations = listOf(
+                    Allocation(id = "alloc_pay_me", party = selfUser, amount = 80.0, refNo = 103L)
+                )
+            ),
+            myShare = 80.0
+        )
+
+        val report = ReportBuilder.buildReport(
+            expenses = listOf(personalSplit, ahmadRec, khaledRec, payableSar),
+            period = ReportPeriod.ALL_TIME,
+            nowMillis = reportAsOf
+        )
+
+        // Multi-party: 2 rows for grp_dinner (primary + subRow) + 1 row for payableSar = 3 rows
+        assertEquals(3, report.unifiedRows.size)
+        val dinnerRows = report.unifiedRows.filter { it.title == "عشاء مشترك" }
+        assertEquals(2, dinnerRows.size)
+        assertEquals(1, dinnerRows.count { !it.isSubRow }, "Exactly one primary row must carry totalAmount/myShare")
+        assertEquals(1, dinnerRows.count { it.isSubRow }, "Second party must be a sub-row")
+
+        val ahmadRow = dinnerRows.first { it.partyName == "أحمد" }
+        assertEquals(UnifiedDebtDirection.RECEIVABLE, ahmadRow.direction)
+        assertEquals(50.0, ahmadRow.debtAmount)
+        assertEquals(20.0, ahmadRow.settledAmount) // voided 10.0 excluded
+        assertEquals(30.0, ahmadRow.remainingAmount)
+        assertEquals(UnifiedDebtStatus.PARTIAL, ahmadRow.status)
+        assertEquals(2, ahmadRow.settlements.size) // includes voided marked isVoided=true
+        assertTrue(ahmadRow.settlements.any { it.isVoided })
+
+        val khaledRow = dinnerRows.first { it.partyName == "خالد" }
+        assertEquals(UnifiedDebtStatus.SETTLED, khaledRow.status)
+        assertEquals(30.0, khaledRow.settledAmount)
+        assertEquals(0.0, khaledRow.remainingAmount)
+        assertEquals(1, khaledRow.settlements.size, "Settlement after reportAsOf must be excluded")
+
+        val payableRow = report.unifiedRows.first { it.title == "تذكرة سفر" }
+        assertEquals(UnifiedDebtDirection.PAYABLE, payableRow.direction)
+        assertEquals(UnifiedDebtStatus.OPEN, payableRow.status)
+        assertEquals(80.0, payableRow.debtAmount)
+
+        // Per-currency isolated summaries
+        val ilsSummary = report.currencySummaries["₪"]!!
+        assertEquals(40.0, ilsSummary.myExpenseTotal)
+        assertEquals(80.0, ilsSummary.receivableTotal)
+        assertEquals(0.0, ilsSummary.payableTotal)
+        assertEquals(50.0, ilsSummary.settledTotal)
+        assertEquals(30.0, ilsSummary.remainingTotal)
+
+        val sarSummary = report.currencySummaries["SAR"]!!
+        assertEquals(80.0, sarSummary.myExpenseTotal)
+        assertEquals(0.0, sarSummary.receivableTotal)
+        assertEquals(80.0, sarSummary.payableTotal)
+        assertEquals(0.0, sarSummary.settledTotal)
+        assertEquals(80.0, sarSummary.remainingTotal)
     }
 }
 

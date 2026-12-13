@@ -64,7 +64,12 @@ class XlsxWriterTest {
         val sheet1Xml = entryMap["xl/worksheets/sheet1.xml"]!!
         assertTrue(sheet1Xml.contains("""rightToLeft="1""""), "Worksheet must explicitly specify rightToLeft='1' for Arabic layout")
         assertTrue(sheet1Xml.contains("""state="frozen""""), "Header row must be frozen")
-        assertTrue(sheet1Xml.contains("""SUM(C2:C3)"""), "Must contain SUM formula for expenses")
+        assertTrue(sheet1Xml.contains("التاريخ واليوم"), "Must contain unified date+day header")
+        assertTrue(sheet1Xml.contains("المبلغ الكلي"), "Must contain total amount header")
+        assertTrue(sheet1Xml.contains("حصتي"), "Must contain myShare header")
+        assertTrue(sheet1Xml.contains("لي/عليّ"), "Must contain debt direction header")
+        assertTrue(sheet1Xml.contains("إجماليات العملات"), "Must contain per-currency isolated summary section")
+        assertTrue(sheet1Xml.contains("175.5"), "Must contain accurate currency total")
         assertTrue(sheet1Xml.contains("سوبرماركت &amp; خضار &lt;برافو&gt;"), "Special XML characters must be properly escaped")
         assertTrue(sheet1Xml.contains("بنزين للسيارة"), "Arabic titles must be encoded in UTF-8 without corruption")
 

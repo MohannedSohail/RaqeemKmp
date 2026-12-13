@@ -224,7 +224,15 @@ object XlsxWriter {
     }
 
     private fun escapeXml(str: String): String {
-        return str.replace("&", "&amp;")
+        val cleaned = buildString(str.length) {
+            for (ch in str) {
+                val code = ch.code
+                if (code == 0x9 || code == 0xA || code == 0xD || code >= 0x20) {
+                    append(ch)
+                }
+            }
+        }
+        return cleaned.replace("&", "&amp;")
             .replace("<", "&lt;")
             .replace(">", "&gt;")
             .replace("\"", "&quot;")
@@ -241,67 +249,113 @@ object XlsxWriter {
     </sheetView>
   </sheetViews>
   <cols>
-    <col min="1" max="1" width="14" customWidth="1"/>
-    <col min="2" max="2" width="28" customWidth="1"/>
+    <col min="1" max="1" width="22" customWidth="1"/>
+    <col min="2" max="2" width="26" customWidth="1"/>
     <col min="3" max="3" width="14" customWidth="1"/>
-    <col min="4" max="4" width="10" customWidth="1"/>
+    <col min="4" max="4" width="14" customWidth="1"/>
     <col min="5" max="5" width="18" customWidth="1"/>
-    <col min="6" max="6" width="16" customWidth="1"/>
-    <col min="7" max="7" width="16" customWidth="1"/>
+    <col min="6" max="6" width="12" customWidth="1"/>
+    <col min="7" max="7" width="14" customWidth="1"/>
+    <col min="8" max="8" width="14" customWidth="1"/>
+    <col min="9" max="9" width="14" customWidth="1"/>
+    <col min="10" max="10" width="16" customWidth="1"/>
+    <col min="11" max="11" width="22" customWidth="1"/>
+    <col min="12" max="12" width="10" customWidth="1"/>
   </cols>
   <sheetData>
 """)
 
-        // Row 1: Header (styled with bold and light fill, style index 1)
-        sb.append("""    <row r="1" spans="1:7">
-      <c r="A1" s="1" t="inlineStr"><is><t>التاريخ</t></is></c>
+        sb.append("""    <row r="1" spans="1:12">
+      <c r="A1" s="1" t="inlineStr"><is><t>التاريخ واليوم</t></is></c>
       <c r="B1" s="1" t="inlineStr"><is><t>البند</t></is></c>
-      <c r="C1" s="1" t="inlineStr"><is><t>المبلغ</t></is></c>
-      <c r="D1" s="1" t="inlineStr"><is><t>العملة</t></is></c>
-      <c r="E1" s="1" t="inlineStr"><is><t>التصنيف</t></is></c>
-      <c r="F1" s="1" t="inlineStr"><is><t>الدافع</t></is></c>
-      <c r="G1" s="1" t="inlineStr"><is><t>الحصة</t></is></c>
+      <c r="C1" s="1" t="inlineStr"><is><t>المبلغ الكلي</t></is></c>
+      <c r="D1" s="1" t="inlineStr"><is><t>حصتي</t></is></c>
+      <c r="E1" s="1" t="inlineStr"><is><t>الطرف</t></is></c>
+      <c r="F1" s="1" t="inlineStr"><is><t>لي/عليّ</t></is></c>
+      <c r="G1" s="1" t="inlineStr"><is><t>مبلغ الدين</t></is></c>
+      <c r="H1" s="1" t="inlineStr"><is><t>المسدد</t></is></c>
+      <c r="I1" s="1" t="inlineStr"><is><t>المتبقي</t></is></c>
+      <c r="J1" s="1" t="inlineStr"><is><t>الحالة</t></is></c>
+      <c r="K1" s="1" t="inlineStr"><is><t>تاريخ آخر سداد</t></is></c>
+      <c r="L1" s="1" t="inlineStr"><is><t>العملة</t></is></c>
     </row>
 """)
 
-        val timeZone = TimeZone.currentSystemDefault()
         var rowIndex = 2
+        val rows = report.unifiedRows
 
-        for (item in report.items) {
-            val date = Instant.fromEpochMilliseconds(item.timestamp).toLocalDateTime(timeZone).date
-            val dateStr = "${date.year}-${date.monthNumber.toString().padStart(2, '0')}-${date.dayOfMonth.toString().padStart(2, '0')}"
-            val title = escapeXml(item.title)
-            val curr = escapeXml(item.currency.ifBlank { "₪" })
-            val cat = escapeXml(item.category.arabicTitle)
-            val payer = escapeXml(item.payer.name)
-            val share = if (item.split != null) "${item.split.amountPerPerson}" else "${item.amount}"
+        for (row in rows) {
+            val dateCell = if (row.isSubRow) "↳" else escapeXml(row.dateAndDay)
+            val titleCell = if (row.isSubRow) "↳ ${escapeXml(row.title)}" else escapeXml(row.title)
+            val totalXml = if (row.isSubRow) """<c r="C$rowIndex" t="inlineStr"><is><t></t></is></c>""" else """<c r="C$rowIndex" s="2"><v>${row.totalAmount}</v></c>"""
+            val shareXml = if (row.isSubRow) """<c r="D$rowIndex" t="inlineStr"><is><t></t></is></c>""" else """<c r="D$rowIndex" s="2"><v>${row.myShare}</v></c>"""
 
-            sb.append("""    <row r="$rowIndex" spans="1:7">
-      <c r="A$rowIndex" t="inlineStr"><is><t>$dateStr</t></is></c>
-      <c r="B$rowIndex" t="inlineStr"><is><t>$title</t></is></c>
-      <c r="C$rowIndex" s="2"><v>${item.amount}</v></c>
-      <c r="D$rowIndex" t="inlineStr"><is><t>$curr</t></is></c>
-      <c r="E$rowIndex" t="inlineStr"><is><t>$cat</t></is></c>
-      <c r="F$rowIndex" t="inlineStr"><is><t>$payer</t></is></c>
-      <c r="G$rowIndex" s="2"><v>$share</v></c>
+            sb.append("""    <row r="$rowIndex" spans="1:12">
+      <c r="A$rowIndex" t="inlineStr"><is><t>$dateCell</t></is></c>
+      <c r="B$rowIndex" t="inlineStr"><is><t>$titleCell</t></is></c>
+      $totalXml
+      $shareXml
+      <c r="E$rowIndex" t="inlineStr"><is><t>${escapeXml(row.partyName)}</t></is></c>
+      <c r="F$rowIndex" t="inlineStr"><is><t>${escapeXml(row.direction.labelArabic)}</t></is></c>
+      <c r="G$rowIndex" s="2"><v>${row.debtAmount}</v></c>
+      <c r="H$rowIndex" s="2"><v>${row.settledAmount}</v></c>
+      <c r="I$rowIndex" s="2"><v>${row.remainingAmount}</v></c>
+      <c r="J$rowIndex" t="inlineStr"><is><t>${escapeXml(row.status.labelArabic)}</t></is></c>
+      <c r="K$rowIndex" t="inlineStr"><is><t>${escapeXml(row.lastSettledDate)}</t></is></c>
+      <c r="L$rowIndex" t="inlineStr"><is><t>${escapeXml(row.currency)}</t></is></c>
     </row>
 """)
             rowIndex++
-        }
 
-        // Summary row with =SUM if items exist
-        if (report.items.isNotEmpty()) {
-            val lastDataRow = rowIndex - 1
-            sb.append("""    <row r="$rowIndex" spans="1:7">
-      <c r="A$rowIndex" s="1" t="inlineStr"><is><t>الإجمالي</t></is></c>
-      <c r="B$rowIndex" s="1" t="inlineStr"><is><t></t></is></c>
-      <c r="C$rowIndex" s="1"><f>SUM(C2:C$lastDataRow)</f></c>
-      <c r="D$rowIndex" s="1" t="inlineStr"><is><t></t></is></c>
-      <c r="E$rowIndex" s="1" t="inlineStr"><is><t></t></is></c>
-      <c r="F$rowIndex" s="1" t="inlineStr"><is><t></t></is></c>
-      <c r="G$rowIndex" s="1" t="inlineStr"><is><t></t></is></c>
+            for (settle in row.settlements) {
+                val statusLabel = if (settle.isVoided) "ملغاة" else "دفعة سداد"
+                val desc = if (settle.note.isNotBlank()) "سداد: ${escapeXml(settle.note)}" else "دفعة سداد"
+                sb.append("""    <row r="$rowIndex" spans="1:12">
+      <c r="A$rowIndex" t="inlineStr"><is><t>  • ${escapeXml(settle.dateAndDay)}</t></is></c>
+      <c r="B$rowIndex" t="inlineStr"><is><t>$desc</t></is></c>
+      <c r="C$rowIndex" t="inlineStr"><is><t></t></is></c>
+      <c r="D$rowIndex" t="inlineStr"><is><t></t></is></c>
+      <c r="E$rowIndex" t="inlineStr"><is><t>${escapeXml(row.partyName)}</t></is></c>
+      <c r="F$rowIndex" t="inlineStr"><is><t>${escapeXml(row.direction.labelArabic)}</t></is></c>
+      <c r="G$rowIndex" t="inlineStr"><is><t></t></is></c>
+      <c r="H$rowIndex" s="2"><v>${settle.amount}</v></c>
+      <c r="I$rowIndex" t="inlineStr"><is><t></t></is></c>
+      <c r="J$rowIndex" t="inlineStr"><is><t>$statusLabel</t></is></c>
+      <c r="K$rowIndex" t="inlineStr"><is><t>${escapeXml(settle.dateAndDay)}</t></is></c>
+      <c r="L$rowIndex" t="inlineStr"><is><t>${escapeXml(row.currency)}</t></is></c>
     </row>
 """)
+                rowIndex++
+            }
+        }
+
+        // Per-currency isolated totals (مصروفي، لي، عليّ، المسدد، المتبقي)
+        if (report.currencySummaries.isNotEmpty()) {
+            rowIndex++
+            sb.append("""    <row r="$rowIndex" spans="1:12">
+      <c r="A$rowIndex" s="1" t="inlineStr"><is><t>إجماليات العملات</t></is></c>
+      <c r="B$rowIndex" s="1" t="inlineStr"><is><t>العملة</t></is></c>
+      <c r="C$rowIndex" s="1" t="inlineStr"><is><t>مصروفي</t></is></c>
+      <c r="D$rowIndex" s="1" t="inlineStr"><is><t>لي</t></is></c>
+      <c r="E$rowIndex" s="1" t="inlineStr"><is><t>عليّ</t></is></c>
+      <c r="F$rowIndex" s="1" t="inlineStr"><is><t>المسدد</t></is></c>
+      <c r="G$rowIndex" s="1" t="inlineStr"><is><t>المتبقي</t></is></c>
+    </row>
+""")
+            rowIndex++
+            for ((curr, sum) in report.currencySummaries) {
+                sb.append("""    <row r="$rowIndex" spans="1:12">
+      <c r="A$rowIndex" s="1" t="inlineStr"><is><t>الإجمالي (${escapeXml(curr)})</t></is></c>
+      <c r="B$rowIndex" t="inlineStr"><is><t>${escapeXml(curr)}</t></is></c>
+      <c r="C$rowIndex" s="2"><v>${sum.myExpenseTotal}</v></c>
+      <c r="D$rowIndex" s="2"><v>${sum.receivableTotal}</v></c>
+      <c r="E$rowIndex" s="2"><v>${sum.payableTotal}</v></c>
+      <c r="F$rowIndex" s="2"><v>${sum.settledTotal}</v></c>
+      <c r="G$rowIndex" s="2"><v>${sum.remainingTotal}</v></c>
+    </row>
+""")
+                rowIndex++
+            }
         }
 
         sb.append("""  </sheetData>
@@ -362,7 +416,7 @@ object XlsxWriter {
             for (catSum in summaries) {
                 val pctStr = "${(catSum.percentage * 100).toInt()}%"
                 sb.append("""    <row r="$r" spans="1:4">
-      <c r="A$r" t="inlineStr"><is><t>${escapeXml(catSum.category.arabicTitle)} ($currency)</t></is></c>
+      <c r="A$r" t="inlineStr"><is><t>${escapeXml(catSum.category.arabicTitle)} (${escapeXml(currency)})</t></is></c>
       <c r="B$r" s="2"><v>${catSum.totalAmount}</v></c>
       <c r="C$r" t="inlineStr"><is><t>$pctStr</t></is></c>
       <c r="D$r"><v>${catSum.count}</v></c>

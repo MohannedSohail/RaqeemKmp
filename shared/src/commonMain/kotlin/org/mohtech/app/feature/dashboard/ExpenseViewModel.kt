@@ -14,8 +14,8 @@ import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import org.mohtech.app.ai.audio.AudioProcessor
 import org.mohtech.app.ai.audio.VoiceActivityDetector
+import org.mohtech.app.ai.audio.VoicePlaybackController
 import org.mohtech.app.ai.audio.VadResult
-import org.mohtech.app.ai.audio.VoiceEngine
 import org.mohtech.app.ai.nlp.LocalDialectExpenseParser
 import org.mohtech.app.ai.nlp.TranscriptNormalizer
 import org.mohtech.app.ai.whisper.LocalSpeechTranscriber
@@ -23,6 +23,7 @@ import org.mohtech.app.ai.whisper.RawAudioRecorder
 import org.mohtech.app.ai.whisper.SpeechError
 import org.mohtech.app.ai.whisper.TranscribeResult
 import org.mohtech.app.ai.whisper.WhisperModelConfig
+import org.mohtech.app.ai.whisper.WhisperPromptBuilder
 import org.mohtech.app.core.haptics.HapticKind
 import org.mohtech.app.data.accounting.ExpenseSplitSplitter
 import org.mohtech.app.data.accounting.ReceivablesLedger
@@ -45,21 +46,15 @@ class ExpenseViewModel(
     private val repository: ExpenseRepository,
     private val preferences: AppPreferences,
     private val parser: LocalDialectExpenseParser = LocalDialectExpenseParser(),
-    private val voiceEngine: VoiceEngine? = null,
     private val transcriber: LocalSpeechTranscriber? = null,
-    private val audioRecorder: RawAudioRecorder? = null
+    private val audioRecorder: RawAudioRecorder? = null,
+    private val playbackController: VoicePlaybackController? = null
 ) : ViewModel() {
 
-    private enum class ActiveRecordingBranch {
-        NONE,
-        WHISPER,
-        VOICE_ENGINE
-    }
-
-    private var activeRecordingBranch = ActiveRecordingBranch.NONE
     private var processingJob: kotlinx.coroutines.Job? = null
     private var recordingStartTimeMs: Long = 0L
     private var smsSequence: Long = 1000L
+    private var cachedAllExpenses: List<ExpenseItem> = emptyList()
 
     private val _uiState = MutableStateFlow(
         ExpenseUiState(
@@ -67,7 +62,7 @@ class ExpenseViewModel(
             isOnboardingDone = preferences.isOnboardingCompleted(),
             weeklyBudget = preferences.getWeeklyBudget(),
             weekStartDay = preferences.getWeekStartDay(),
-            isHardwareSpeechAvailable = voiceEngine?.isAvailable() ?: false
+            isHardwareSpeechAvailable = audioRecorder != null && transcriber != null && transcriber.isModelReady()
         )
     )
     val uiState: StateFlow<ExpenseUiState> = _uiState.asStateFlow()
@@ -76,6 +71,9 @@ class ExpenseViewModel(
     val effects: SharedFlow<ExpenseEffect> = _effects.asSharedFlow()
 
     init {
+        try {
+            playbackController?.cleanupStaleTempFiles()
+        } catch (_: Throwable) {}
         handleIntent(ExpenseIntent.LoadInitialData)
     }
 
@@ -87,6 +85,7 @@ class ExpenseViewModel(
             is ExpenseIntent.StopRecording -> stopRecording()
             is ExpenseIntent.CancelProcessing -> cancelProcessing()
             is ExpenseIntent.FinishProcessingReady -> finishProcessingReady()
+            is ExpenseIntent.ToggleVoicePlayback -> toggleVoicePlayback()
             is ExpenseIntent.UpdateAmplitude -> updateAmplitude(intent.amplitude)
             is ExpenseIntent.ParseManualSpeechText -> parseManualSpeechText(intent.rawText)
             is ExpenseIntent.UpdatePendingRawText -> updatePendingRawText(intent.rawText)
@@ -139,6 +138,7 @@ class ExpenseViewModel(
             is ExpenseIntent.ExportReceivablesExcel -> exportReceivablesExcel()
             is ExpenseIntent.RenameParty -> renameParty(intent.oldName, intent.newName)
             is ExpenseIntent.MergeParties -> mergeParties(intent.sourceName, intent.targetName)
+            is ExpenseIntent.ClearAllLocalData -> clearAllLocalData()
         }
     }
 
@@ -156,6 +156,7 @@ class ExpenseViewModel(
 
             repository.expensesFlow.collect { rawExpenses ->
                 val allExpenses = rawExpenses.distinctBy { it.id }
+                cachedAllExpenses = allExpenses
                 val personalExpenses = allExpenses.filter { it.recordType != ExpenseRecordType.RECEIVABLE }
                 val receivableExpenses = allExpenses.filter {
                     it.recordType == ExpenseRecordType.RECEIVABLE ||
@@ -177,7 +178,7 @@ class ExpenseViewModel(
 
                 val currentPeriod = _uiState.value.selectedReportPeriod
                 val report = ReportBuilder.buildReport(
-                    expenses = personalExpenses,
+                    expenses = allExpenses,
                     period = currentPeriod,
                     weekStartDayIso = preferences.getWeekStartDay()
                 )
@@ -197,7 +198,7 @@ class ExpenseViewModel(
                         weekStartDay = preferences.getWeekStartDay(),
                         activeCurrency = activeCur,
                         isOnboardingDone = preferences.isOnboardingCompleted(),
-                        isHardwareSpeechAvailable = voiceEngine?.isAvailable() ?: false,
+                        isHardwareSpeechAvailable = audioRecorder != null && transcriber != null && transcriber.isModelReady(),
                         reportData = report,
                         receivablesTotalRemaining = totalReceivables
                     )
@@ -212,9 +213,8 @@ class ExpenseViewModel(
             _effects.emit(ExpenseEffect.TriggerHapticFeedback)
             _effects.emit(ExpenseEffect.Haptic(HapticKind.TICK))
 
-            // Primary branch: On-device offline Whisper pipeline
+            // Deterministic 100% on-device Whisper JNI pipeline
             if (audioRecorder != null && transcriber != null && transcriber.isModelReady()) {
-                activeRecordingBranch = ActiveRecordingBranch.WHISPER
                 recordingStartTimeMs = Clock.System.now().toEpochMilliseconds()
                 _uiState.update {
                     it.copy(
@@ -231,51 +231,12 @@ class ExpenseViewModel(
                         updateAmplitude(amp)
                     },
                     onError = { error ->
-                        activeRecordingBranch = ActiveRecordingBranch.NONE
                         handleSpeechError(error)
                     }
                 )
                 return@launch
             }
 
-            // Dual-branch fallback: On-device speech recognition engine if Whisper is not ready
-            val engine = voiceEngine
-            if (engine != null && engine.isAvailable()) {
-                activeRecordingBranch = ActiveRecordingBranch.VOICE_ENGINE
-                recordingStartTimeMs = Clock.System.now().toEpochMilliseconds()
-                _uiState.update {
-                    it.copy(
-                        isRecording = true,
-                        recordingAmplitude = 0f,
-                        userErrorMessage = null,
-                        showFallbackManualSheet = false,
-                        reviewSheetPendingBatch = null
-                    )
-                }
-
-                engine.startListening(
-                    onResult = { text ->
-                        activeRecordingBranch = ActiveRecordingBranch.NONE
-                        _uiState.update { it.copy(isRecording = false, recordingAmplitude = 0f) }
-                        if (text.isNotBlank()) {
-                            processRecognizedSpeech(text)
-                        } else {
-                            handleSpeechError(SpeechError.EmptyResult)
-                        }
-                    },
-                    onAmplitudeChanged = { amp ->
-                        updateAmplitude(amp)
-                    },
-                    onError = { error ->
-                        activeRecordingBranch = ActiveRecordingBranch.NONE
-                        handleVoiceEngineError(error)
-                    }
-                )
-                return@launch
-            }
-
-            // Neither engine available
-            activeRecordingBranch = ActiveRecordingBranch.NONE
             if (audioRecorder == null && transcriber != null) {
                 handleSpeechError(SpeechError.AudioCapture)
             } else {
@@ -284,82 +245,13 @@ class ExpenseViewModel(
         }
     }
 
-    private fun handleVoiceEngineError(error: String) {
-        _uiState.update {
-            it.copy(
-                isRecording = false,
-                recordingAmplitude = 0f,
-                processingStage = ProcessingStage.IDLE,
-                showFallbackManualSheet = true,
-                reviewSheetPendingBatch = null
-            )
-        }
-        when (error) {
-            "PERMISSION_DENIED" -> {
-                _uiState.update {
-                    it.copy(
-                        showPermissionRationaleDialog = true,
-                        showPermissionRationaleSheet = true
-                    )
-                }
-                viewModelScope.launch {
-                    _effects.emit(ExpenseEffect.RequestMicPermission)
-                    _effects.emit(ExpenseEffect.ShowToast("يرجى منح إذن استخدام الميكروفون"))
-                }
-            }
-            "NO_MATCH" -> {
-                _uiState.update {
-                    it.copy(
-                        userErrorMessage = "لم يتم التقاط أي كلام، يمكنك إدخال المصروف يدوياً"
-                    )
-                }
-                viewModelScope.launch {
-                    _effects.emit(ExpenseEffect.ShowToast("لم يتم التقاط أي كلام، حاول مجدداً"))
-                }
-            }
-            else -> {
-                _uiState.update {
-                    it.copy(
-                        userErrorMessage = "تعذر التعرف على الصوت محلياً"
-                    )
-                }
-                viewModelScope.launch {
-                    _effects.emit(ExpenseEffect.ShowToast("تعذر التعرف على الصوت محلياً"))
-                }
-            }
-        }
-    }
-
     private fun stopRecording() {
         if (!_uiState.value.isRecording) return
 
-        val branch = activeRecordingBranch
-        activeRecordingBranch = ActiveRecordingBranch.NONE
-
-        when (branch) {
-            ActiveRecordingBranch.WHISPER -> {
-                stopWhisperRecording()
-            }
-            ActiveRecordingBranch.VOICE_ENGINE -> {
-                stopVoiceEngineRecording()
-            }
-            ActiveRecordingBranch.NONE -> {
-                if (audioRecorder?.isRecording() == true) {
-                    stopWhisperRecording()
-                } else if (voiceEngine != null) {
-                    stopVoiceEngineRecording()
-                } else {
-                    _uiState.update { it.copy(isRecording = false, recordingAmplitude = 0f) }
-                }
-            }
-        }
-    }
-
-    private fun stopVoiceEngineRecording() {
-        _uiState.update { it.copy(isRecording = false, recordingAmplitude = 0f) }
-        try {
-            voiceEngine?.stopListening()
-        } catch (_: Throwable) {
+        if (audioRecorder != null) {
+            stopWhisperRecording()
+        } else {
+            _uiState.update { it.copy(isRecording = false, recordingAmplitude = 0f) }
         }
     }
 
@@ -406,6 +298,17 @@ class ExpenseViewModel(
             return
         }
 
+        // Retain recorded speech PCM in temp cache while ExpenseReviewSheet is open for playback verification
+        try {
+            playbackController?.cacheSessionAudio(speechPcm)
+        } catch (_: Throwable) {}
+        _uiState.update {
+            it.copy(
+                hasVoicePlaybackAudio = playbackController?.hasSessionAudio == true,
+                isPlayingVoiceAudio = false
+            )
+        }
+
         val recordedDurationMs = if (recordingStartTimeMs > 0L) {
             maxOf(0L, Clock.System.now().toEpochMilliseconds() - recordingStartTimeMs)
         } else {
@@ -413,7 +316,23 @@ class ExpenseViewModel(
         }
         recordingStartTimeMs = 0L
         val effectiveDurationMs = maxOf(recordedDurationMs, speechDurationMs)
-        val dynamicTimeoutMs = (effectiveDurationMs * 3 + 10_000L).coerceIn(15_000L, 30_000L)
+        val dynamicTimeoutMs = (effectiveDurationMs * 4 + 15_000L).coerceIn(20_000L, 45_000L)
+
+        val allKnownExpenses = (_uiState.value.recentExpenses + _uiState.value.receivableExpenses).distinctBy { it.id }
+        val dynamicPrompt = WhisperPromptBuilder.buildInitialPrompt(
+            activeCurrency = _uiState.value.activeCurrency,
+            expenses = allKnownExpenses
+        )
+        val modelConfig = WhisperModelConfig(
+            modelFileName = "ggml-small-q5_1.bin",
+            language = "ar",
+            translate = false,
+            initialPrompt = dynamicPrompt,
+            beamSize = 3
+        )
+
+        val speechChunks = vad.chunkBySilence(speechPcm, maxChunkSamples = AudioProcessor.SAMPLES_PER_25S_CHUNK)
+            .ifEmpty { listOf(speechPcm) }
 
         processingJob?.cancel()
         processingJob = viewModelScope.launch {
@@ -422,9 +341,10 @@ class ExpenseViewModel(
 
             try {
                 val result = kotlinx.coroutines.withTimeoutOrNull(dynamicTimeoutMs) {
-                    transcriberEngine.transcribe(
-                        speechPcm,
-                        WhisperModelConfig(language = "ar", translate = false)
+                    transcribeChunksInOrder(
+                        transcriberEngine = transcriberEngine,
+                        chunks = speechChunks,
+                        config = modelConfig
                     )
                 }
 
@@ -443,8 +363,19 @@ class ExpenseViewModel(
 
                 when (result) {
                     is TranscribeResult.Success -> {
-                        if (result.text.isNotBlank()) {
-                            processRecognizedSpeech(result.text)
+                        val knownNames = allKnownExpenses.flatMap { exp ->
+                            buildList {
+                                if (!exp.payer.isCurrentUser) add(exp.payer.name)
+                                exp.split?.participants?.filter { !it.isCurrentUser }?.forEach { add(it.name) }
+                                exp.split?.allocations?.filter { !it.party.isCurrentUser }?.forEach { add(it.party.name) }
+                            }
+                        }.toSet()
+                        val cleaned = org.mohtech.app.ai.nlp.ArabicSpeechPostProcessor.correctKnownContactNames(
+                            org.mohtech.app.ai.nlp.ArabicSpeechPostProcessor.clean(result.text),
+                            knownNames
+                        )
+                        if (cleaned.isNotBlank()) {
+                            processRecognizedSpeech(cleaned)
                         } else {
                             handleSpeechError(SpeechError.EmptyResult)
                         }
@@ -487,8 +418,72 @@ class ExpenseViewModel(
         }
     }
 
+    private suspend fun transcribeChunksInOrder(
+        transcriberEngine: LocalSpeechTranscriber,
+        chunks: List<ShortArray>,
+        config: WhisperModelConfig
+    ): TranscribeResult {
+        val transcripts = mutableListOf<String>()
+        var totalDurationMs = 0L
+        var lastFailure: SpeechError? = null
+
+        for (chunk in chunks) {
+            when (val chunkResult = transcriberEngine.transcribe(chunk, config)) {
+                is TranscribeResult.Success -> {
+                    val trimmed = chunkResult.text.trim()
+                    if (trimmed.isNotEmpty()) {
+                        transcripts.add(trimmed)
+                    }
+                    totalDurationMs += chunkResult.durationMs
+                }
+                is TranscribeResult.Failure -> {
+                    if (chunkResult.error !is SpeechError.EmptyResult) {
+                        return chunkResult
+                    }
+                    lastFailure = chunkResult.error
+                }
+            }
+        }
+
+        return if (transcripts.isNotEmpty()) {
+            TranscribeResult.Success(transcripts.joinToString(" "), totalDurationMs)
+        } else {
+            TranscribeResult.Failure(lastFailure ?: SpeechError.EmptyResult)
+        }
+    }
+
+    private fun toggleVoicePlayback() {
+        val controller = playbackController ?: return
+        if (!controller.hasSessionAudio) {
+            _uiState.update { it.copy(hasVoicePlaybackAudio = false, isPlayingVoiceAudio = false) }
+            return
+        }
+        controller.togglePlayPause(
+            onPlaybackStateChanged = { playing ->
+                _uiState.update { it.copy(isPlayingVoiceAudio = playing) }
+            },
+            onPlaybackCompleted = {
+                _uiState.update { it.copy(isPlayingVoiceAudio = false) }
+            }
+        )
+    }
+
+    private fun clearTempVoiceAudioCache() {
+        try {
+            playbackController?.clearSessionAudio()
+        } catch (_: Throwable) {}
+        try {
+            audioRecorder?.clearTempAudioCache()
+        } catch (_: Throwable) {}
+        _uiState.update {
+            it.copy(
+                hasVoicePlaybackAudio = false,
+                isPlayingVoiceAudio = false
+            )
+        }
+    }
+
     private fun cancelProcessing() {
-        activeRecordingBranch = ActiveRecordingBranch.NONE
         processingJob?.cancel()
         processingJob = null
         recordingStartTimeMs = 0L
@@ -497,9 +492,7 @@ class ExpenseViewModel(
                 audioRecorder.stopRecording()
             }
         } catch (_: Throwable) {}
-        try {
-            voiceEngine?.stopListening()
-        } catch (_: Throwable) {}
+        clearTempVoiceAudioCache()
         _uiState.update {
             it.copy(
                 processingStage = ProcessingStage.IDLE,
@@ -519,7 +512,7 @@ class ExpenseViewModel(
                 isRecording = false,
                 recordingAmplitude = 0f,
                 processingStage = ProcessingStage.IDLE,
-                showFallbackManualSheet = true,
+                showFallbackManualSheet = error !is SpeechError.PermissionDenied,
                 reviewSheetPendingBatch = null
             )
         }
@@ -527,7 +520,7 @@ class ExpenseViewModel(
             is SpeechError.PermissionDenied -> {
                 _uiState.update {
                     it.copy(
-                        showFallbackManualSheet = true,
+                        showFallbackManualSheet = false,
                         showPermissionRationaleDialog = true,
                         showPermissionRationaleSheet = true
                     )
@@ -747,6 +740,7 @@ class ExpenseViewModel(
     private fun confirmBatch(batch: ExpenseBatch) {
         viewModelScope.launch {
             repository.saveBatch(batch)
+            clearTempVoiceAudioCache()
             _uiState.update {
                 it.copy(
                     reviewSheetPendingBatch = null,
@@ -778,6 +772,7 @@ class ExpenseViewModel(
                 totalBatchAmount = splitItems.sumOf { it.amount }
             )
             repository.saveBatch(splitBatch)
+            clearTempVoiceAudioCache()
             _uiState.update {
                 it.copy(
                     reviewSheetPendingBatch = null,
@@ -1024,7 +1019,7 @@ class ExpenseViewModel(
 
     private fun selectReportPeriod(period: ReportPeriod) {
         val report = ReportBuilder.buildReport(
-            expenses = _uiState.value.recentExpenses,
+            expenses = cachedAllExpenses.ifEmpty { _uiState.value.recentExpenses },
             period = period,
             weekStartDayIso = _uiState.value.weekStartDay
         )
@@ -1036,7 +1031,7 @@ class ExpenseViewModel(
             _uiState.update { it.copy(isExportingReport = true, exportErrorMessage = null) }
             try {
                 val report = _uiState.value.reportData ?: ReportBuilder.buildReport(
-                    _uiState.value.recentExpenses,
+                    cachedAllExpenses.ifEmpty { _uiState.value.recentExpenses },
                     _uiState.value.selectedReportPeriod,
                     _uiState.value.weekStartDay
                 )
@@ -1077,7 +1072,7 @@ class ExpenseViewModel(
             _uiState.update { it.copy(isExportingReport = true, exportErrorMessage = null) }
             try {
                 val report = _uiState.value.reportData ?: ReportBuilder.buildReport(
-                    _uiState.value.recentExpenses,
+                    cachedAllExpenses.ifEmpty { _uiState.value.recentExpenses },
                     _uiState.value.selectedReportPeriod,
                     _uiState.value.weekStartDay
                 )
@@ -1399,6 +1394,7 @@ class ExpenseViewModel(
     }
 
     private fun dismissReviewSheet() {
+        clearTempVoiceAudioCache()
         _uiState.update {
             it.copy(
                 reviewSheetPendingBatch = null,
@@ -1430,9 +1426,35 @@ class ExpenseViewModel(
         _uiState.update { it.copy(isOnboardingDone = true) }
     }
 
+    private fun clearAllLocalData() {
+        viewModelScope.launch {
+            clearTempVoiceAudioCache()
+            repository.clearAll()
+            _uiState.update {
+                it.copy(
+                    todayTotal = 0.0,
+                    weeklyTotal = 0.0,
+                    recentExpenses = emptyList(),
+                    filteredExpenses = emptyList(),
+                    receivableExpenses = emptyList(),
+                    receivablesTotalRemaining = 0.0,
+                    reportData = null,
+                    highlightedExpenseId = null,
+                    lastUndoOperation = null,
+                    pendingCardAction = null,
+                    reviewSheetPendingBatch = null,
+                    showReceivablesScreen = false,
+                    searchQuery = "",
+                    selectedCategoryFilter = null
+                )
+            }
+            _effects.emit(ExpenseEffect.Haptic(HapticKind.HEAVY))
+            _effects.emit(ExpenseEffect.ShowToast("تم مسح جميع البيانات المحلية"))
+        }
+    }
+
     public override fun onCleared() {
         super.onCleared()
-        activeRecordingBranch = ActiveRecordingBranch.NONE
         processingJob?.cancel()
         processingJob = null
         recordingStartTimeMs = 0L
@@ -1445,10 +1467,13 @@ class ExpenseViewModel(
             try {
                 audioRecorder?.release()
             } catch (_: Throwable) {}
+            try {
+                playbackController?.release()
+            } catch (_: Throwable) {}
+            try {
+                audioRecorder?.clearTempAudioCache()
+            } catch (_: Throwable) {}
         }
-        try {
-            voiceEngine?.release()
-        } catch (_: Throwable) {}
         try {
             transcriber?.release()
         } catch (_: Throwable) {}
