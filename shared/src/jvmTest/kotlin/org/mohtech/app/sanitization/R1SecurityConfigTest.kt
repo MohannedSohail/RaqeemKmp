@@ -196,4 +196,28 @@ class R1SecurityConfigTest {
             "PlatformReportBridge.ios.kt writeExportFileToCache must persist bytes to disk"
         )
     }
+
+    @Test
+    fun securityHardeningDataExtractionRulesProguardConsoleAndCiAreConfigured() {
+        val root = repoRoot()
+        val manifest = File(root, "androidApp/src/main/AndroidManifest.xml").readText()
+        assertTrue(
+            manifest.contains("""android:dataExtractionRules="@xml/data_extraction_rules""""),
+            "AndroidManifest.xml must declare dataExtractionRules to block Android 12+ D2D transfer"
+        )
+        assertTrue(
+            File(root, "androidApp/src/main/res/xml/data_extraction_rules.xml").exists(),
+            "data_extraction_rules.xml must exist"
+        )
+        val proguard = File(root, "androidApp/proguard-rules.pro").readText()
+        assertTrue(
+            proguard.contains("kotlin.io.ConsoleKt"),
+            "proguard-rules.pro must strip kotlin.io.ConsoleKt println in release"
+        )
+        val ci = File(root, ".github/workflows/ci.yml").readText()
+        assertFalse(
+            ci.contains("ggml-tiny-q5_1.bin"),
+            "ci.yml must not download obsolete unverified ggml-tiny-q5_1.bin"
+        )
+    }
 }

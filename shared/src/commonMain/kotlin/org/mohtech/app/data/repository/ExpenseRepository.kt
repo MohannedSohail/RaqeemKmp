@@ -157,10 +157,15 @@ class LocalExpenseRepository(
     }
 
     private fun escapeCsvField(value: String): String {
-        return if (value.contains(',') || value.contains('"') || value.contains('\n') || value.contains('\r')) {
-            "\"" + value.replace("\"", "\"\"") + "\""
+        val neutralized = if (value.isNotEmpty() && value[0] in charArrayOf('=', '+', '-', '@', '\t', '\r')) {
+            "'$value"
         } else {
             value
+        }
+        return if (neutralized.contains(',') || neutralized.contains('"') || neutralized.contains('\n') || neutralized.contains('\r')) {
+            "\"" + neutralized.replace("\"", "\"\"") + "\""
+        } else {
+            neutralized
         }
     }
 }

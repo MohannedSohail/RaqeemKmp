@@ -374,4 +374,21 @@ class ExpenseRepositoryTest {
         assertEquals(1, activeFlow.size, "expensesFlow must exclude soft-deleted items")
         assertEquals("exp_active", activeFlow.first().id)
     }
+
+    @Test
+    fun testExportCsvNeutralizesFormulaInjection() {
+        val maliciousItems = listOf(
+            ExpenseItem(id = "f1", title = "=CMD|' /C calc'!A0", amount = 10.0, currency = "₪", category = ExpenseCategory.GENERAL, timestamp = 1000L),
+            ExpenseItem(id = "f2", title = "+1+1", amount = 10.0, currency = "₪", category = ExpenseCategory.GENERAL, timestamp = 1000L),
+            ExpenseItem(id = "f3", title = "-1+1", amount = 10.0, currency = "₪", category = ExpenseCategory.GENERAL, timestamp = 1000L),
+            ExpenseItem(id = "f4", title = "@SUM(A1:A2)", amount = 10.0, currency = "₪", category = ExpenseCategory.GENERAL, timestamp = 1000L)
+        )
+        val csv = repository.exportCsv(maliciousItems)
+        val dataLines = csv.lines().drop(1)
+        assertEquals(4, dataLines.size)
+        assertTrue(dataLines[0].contains("'=CMD"), "Leading '=' must be prefixed with apostrophe")
+        assertTrue(dataLines[1].contains("'+1+1"), "Leading '+' must be prefixed with apostrophe")
+        assertTrue(dataLines[2].contains("'-1+1"), "Leading '-' must be prefixed with apostrophe")
+        assertTrue(dataLines[3].contains("'@SUM"), "Leading '@' must be prefixed with apostrophe")
+    }
 }
