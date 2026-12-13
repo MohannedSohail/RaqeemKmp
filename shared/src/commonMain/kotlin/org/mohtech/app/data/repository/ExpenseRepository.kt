@@ -10,6 +10,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import org.mohtech.app.data.accounting.ReceivablesLedger
 import org.mohtech.app.data.model.ExpenseBatch
 import org.mohtech.app.data.model.ExpenseCategory
 import org.mohtech.app.data.model.ExpenseItem
@@ -28,6 +29,7 @@ interface ExpenseRepository {
     suspend fun getTodayTotal(): Double
     suspend fun getWeeklyTotal(): Double
     suspend fun updateExpense(item: ExpenseItem)
+    suspend fun clearAll()
     fun exportCsv(expenses: List<ExpenseItem>): String
     fun exportJson(expenses: List<ExpenseItem>): String
 }
@@ -44,6 +46,7 @@ class LocalExpenseRepository(
 
     override suspend fun initialize() {
         val loaded = storage.getAllExpenses().distinctBy { it.id }
+        ReceivablesLedger.syncSequencesFromExpenses(loaded)
         _expensesFlow.value = loaded.sortedByDescending { it.timestamp }
     }
 
@@ -121,6 +124,11 @@ class LocalExpenseRepository(
         val current = _expensesFlow.value.filter { it.id != item.id }.toMutableList()
         current.add(0, item)
         _expensesFlow.value = current.distinctBy { it.id }.sortedByDescending { it.timestamp }
+    }
+
+    override suspend fun clearAll() {
+        storage.clearAll()
+        _expensesFlow.value = emptyList()
     }
 
     override fun exportCsv(expenses: List<ExpenseItem>): String {

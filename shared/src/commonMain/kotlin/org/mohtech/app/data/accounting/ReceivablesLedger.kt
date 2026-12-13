@@ -1,5 +1,7 @@
 package org.mohtech.app.data.accounting
 
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Clock
 import org.mohtech.app.data.model.Allocation
 import org.mohtech.app.data.model.DebtStatus
@@ -60,13 +62,43 @@ data class IntegrityCheckResult(
  * Single Source of Truth for debt and receivables accounting in Raqeem.
  * Enforces zero-cloud, 100% mathematical integrity across all currency allocations.
  */
+@OptIn(ExperimentalAtomicApi::class)
 object ReceivablesLedger {
 
-    private var settlementSequence: Long = 1000L
-    private var refNoSequence: Long = 100L
+    private val settlementSequence = AtomicLong(1000L)
+    private val refNoSequence = AtomicLong(100L)
 
-    fun nextRefNo(): Long = ++refNoSequence
-    fun nextSettlementSeq(): Long = ++settlementSequence
+    fun nextRefNo(): Long = refNoSequence.addAndFetch(1L)
+    fun nextSettlementSeq(): Long = settlementSequence.addAndFetch(1L)
+
+    /**
+     * Synchronizes in-memory sequence generators with persisted expenses on startup or import
+     * so reference numbers never collide after app restarts.
+     */
+    fun syncSequencesFromExpenses(expenses: List<ExpenseItem>) {
+        var maxRef = 100L
+        var maxSettle = 1000L
+        for (expense in expenses) {
+            if (expense.refNo > maxRef) maxRef = expense.refNo
+            val allocations = expense.split?.allocations.orEmpty()
+            for (alloc in allocations) {
+                if (alloc.refNo > maxRef) maxRef = alloc.refNo
+                for (settle in alloc.settlements) {
+                    if (settle.refNo > maxSettle) maxSettle = settle.refNo
+                }
+            }
+        }
+        advanceAtLeast(refNoSequence, maxRef)
+        advanceAtLeast(settlementSequence, maxSettle)
+    }
+
+    private fun advanceAtLeast(counter: AtomicLong, target: Long) {
+        while (true) {
+            val current = counter.load()
+            if (current >= target) return
+            if (counter.compareAndSet(current, target)) return
+        }
+    }
 
     /**
      * Computes settled amount, remaining amount, and debt status for an allocation.
@@ -457,6 +489,26 @@ object LedgerIntegrityChecker {
                         errors.add(
                             "Expense ${expense.id} mathematical mismatch: allocations sum ($allocationsMinor) + myShare ($myShareMinor) != total ($totalMinor)"
                         )
+                    }
+                } else {
+                    if (myShareMinor < 0L || myShareMinor > totalMinor) {
+                        errors.add(
+                            "Payable expense ${expense.id} invalid myShare ($myShareMinor) for total ($totalMinor)"
+                        )
+                    }
+                    if (allocationsMinor > totalMinor) {
+                        errors.add(
+                            "Payable expense ${expense.id} allocations sum ($allocationsMinor) exceeds total ($totalMinor)"
+                        )
+                    }
+                    val selfAllocations = split.allocations.filter { it.party.isCurrentUser }
+                    if (selfAllocations.isNotEmpty()) {
+                        val selfAllocMinor = selfAllocations.sumOf { Money.doubleToMinor(it.amount, currency) }
+                        if (selfAllocMinor != myShareMinor) {
+                            errors.add(
+                                "Payable expense ${expense.id} self allocation ($selfAllocMinor) != myShare ($myShareMinor)"
+                            )
+                        }
                     }
                 }
 
