@@ -242,4 +242,26 @@ class R1SecurityConfigTest {
             "shared/build.gradle.kts must not bundle compose.uiTooling in androidMain release dependencies"
         )
     }
+
+    @Test
+    fun motionDrawPhaseAndReduceMotionSupportAreConfigured() {
+        val root = repoRoot()
+        val theme = File(root, "shared/src/commonMain/kotlin/org/mohtech/app/core/theme/Theme.kt").readText()
+        assertTrue(theme.contains("LocalReduceMotion"), "Theme.kt must define and provide LocalReduceMotion")
+
+        val ticker = File(root, "shared/src/commonMain/kotlin/org/mohtech/app/core/ui/RollingNumberTicker.kt").readText()
+        assertTrue(ticker.contains("LocalReduceMotion"), "RollingNumberTicker must respect LocalReduceMotion")
+
+        val snackbar = File(root, "shared/src/commonMain/kotlin/org/mohtech/app/core/ui/RaqeemSnackbarHost.kt").readText()
+        assertFalse(
+            snackbar.contains("fillMaxWidth(fraction = progressAnim.value)"),
+            "RaqeemSnackbarHost must animate progress in graphicsLayer instead of fillMaxWidth(fraction)"
+        )
+
+        val itemCard = File(root, "shared/src/commonMain/kotlin/org/mohtech/app/feature/dashboard/ui/ExpenseItemCard.kt").readText()
+        assertFalse(
+            itemCard.contains("Modifier.scale(0.85f + progress * 0.25f)"),
+            "ExpenseItemCard must animate trash icon scale in graphicsLayer instead of composition-phase Modifier.scale"
+        )
+    }
 }

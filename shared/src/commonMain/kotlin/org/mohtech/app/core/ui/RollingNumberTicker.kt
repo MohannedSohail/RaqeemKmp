@@ -1,6 +1,8 @@
 package org.mohtech.app.core.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -8,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import org.mohtech.app.core.theme.LocalReduceMotion
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -73,6 +76,7 @@ fun RollingNumberTicker(
     modifier: Modifier = Modifier,
     showCurrencySymbol: Boolean = true
 ) {
+    val reduceMotion = LocalReduceMotion.current
     var previousValue by remember { mutableDoubleStateOf(value) }
     val isIncrease = value >= previousValue
     val latestIsIncrease by rememberUpdatedState(isIncrease)
@@ -118,7 +122,9 @@ fun RollingNumberTicker(
                             targetState = slot.char,
                             modifier = Modifier.clipToBounds(),
                             transitionSpec = {
-                                if (latestIsIncrease) {
+                                if (reduceMotion) {
+                                    EnterTransition.None.togetherWith(ExitTransition.None)
+                                } else if (latestIsIncrease) {
                                     (slideInVertically(animationSpec = tween(300, easing = FastOutSlowInEasing)) { height -> height } +
                                         fadeIn(animationSpec = tween(200)))
                                         .togetherWith(

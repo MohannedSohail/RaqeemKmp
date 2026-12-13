@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -193,8 +195,12 @@ private fun RaqeemSnackbarItem(
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(fraction = progressAnim.value)
+                            .fillMaxWidth()
                             .height(2.dp)
+                            .graphicsLayer {
+                                scaleX = progressAnim.value
+                                transformOrigin = TransformOrigin(1f, 0.5f)
+                            }
                             .background(indicatorColor.copy(alpha = 0.8f))
                     )
                 }

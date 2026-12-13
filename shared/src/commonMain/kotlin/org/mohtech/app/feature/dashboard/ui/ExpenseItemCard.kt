@@ -33,6 +33,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +57,7 @@ import org.mohtech.app.core.haptics.LocalRaqeemHaptics
 import org.mohtech.app.core.theme.RaqeemColors
 import org.mohtech.app.core.ui.RaqeemIcons
 import org.mohtech.app.core.ui.formatCurrencyAmount
+import org.mohtech.app.core.ui.formatExpenseTime
 import org.mohtech.app.data.model.ExpenseCategory
 import org.mohtech.app.data.model.ExpenseItem
 
@@ -139,7 +141,11 @@ fun ExpenseItemCard(
                 RaqeemIcons.Trash(
                     size = 22.dp,
                     tint = RaqeemColors.CoralRose,
-                    modifier = Modifier.scale(0.85f + progress * 0.25f)
+                    modifier = Modifier.graphicsLayer {
+                        val s = 0.85f + dismissState.progress * 0.25f
+                        scaleX = s
+                        scaleY = s
+                    }
                 )
             }
         },
@@ -273,22 +279,34 @@ fun ExpenseItemCard(
                     }
                 }
 
-                // Trailing: Amount and currency
+                // Trailing: Amount, currency, and recorded time
                 val amtFormatted = formatCurrencyAmount(item.amount, item.currency)
-                Row(verticalAlignment = Alignment.Bottom) {
+                val formattedTime = remember(item.timestamp) { formatExpenseTime(item.timestamp) }
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            text = amtFormatted,
+                            color = RaqeemColors.TextPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = item.currency,
+                            color = RaqeemColors.TextSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Normal,
+                            modifier = Modifier.padding(bottom = 1.dp)
+                        )
+                    }
                     Text(
-                        text = amtFormatted,
-                        color = RaqeemColors.TextPrimary,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = item.currency,
-                        color = RaqeemColors.TextSecondary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Normal,
-                        modifier = Modifier.padding(bottom = 1.dp)
+                        text = formattedTime,
+                        color = RaqeemColors.TextTertiary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Normal
                     )
                 }
             }
