@@ -98,7 +98,9 @@ data class ExpenseUiState(
     val exportErrorMessage: String? = null,
     val showReceivablesScreen: Boolean = false,
     val receivablesTotalRemaining: Double = 0.0,
-    val receivableExpenses: List<ExpenseItem> = emptyList()
+    val receivableExpenses: List<ExpenseItem> = emptyList(),
+    val hasVoicePlaybackAudio: Boolean = false,
+    val isPlayingVoiceAudio: Boolean = false
 ) {
     val dailyTotal: Double get() = todayTotal
     val isProcessing: Boolean get() = processingStage != ProcessingStage.IDLE
@@ -115,6 +117,7 @@ sealed interface ExpenseIntent {
     data object StopRecording : ExpenseIntent
     data object CancelProcessing : ExpenseIntent
     data object FinishProcessingReady : ExpenseIntent
+    data object ToggleVoicePlayback : ExpenseIntent
     data class UpdateAmplitude(val amplitude: Float) : ExpenseIntent
     data class ParseManualSpeechText(val rawText: String) : ExpenseIntent
     data class UpdatePendingRawText(val rawText: String) : ExpenseIntent
@@ -167,6 +170,7 @@ sealed interface ExpenseIntent {
     data object ExportReceivablesExcel : ExpenseIntent
     data class RenameParty(val oldName: String, val newName: String) : ExpenseIntent
     data class MergeParties(val sourceName: String, val targetName: String) : ExpenseIntent
+    data object ClearAllLocalData : ExpenseIntent
 }
 
 sealed interface ExpenseEffect {

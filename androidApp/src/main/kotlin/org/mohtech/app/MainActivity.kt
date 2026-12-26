@@ -13,12 +13,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.mohtech.app.ai.audio.AndroidVoiceBridge
 import org.mohtech.app.data.storage.AndroidContextHolder
 import org.mohtech.app.feature.receipts.PlatformReceiptPicker
 import org.mohtech.app.feature.receipts.PlatformReceiptStorage
@@ -95,18 +93,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
         // Initialize Android Application Context globally for offline storage and preferences
         AndroidContextHolder.context = applicationContext
-
-        // Wire AndroidVoiceBridge delegates for Activity context & permission requests
-        AndroidVoiceBridge.activityProvider = { this }
-        AndroidVoiceBridge.micPermissionLauncher = { onGranted, onDenied ->
-            requestMicPermission(onGranted, onDenied)
-        }
 
         // Wire AndroidReportBridge delegates for FileProvider and SAF
         AndroidReportBridge.shareFileDelegate = { filePath, mimeType ->
@@ -170,9 +161,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        AndroidVoiceBridge.activityProvider = null
-        AndroidVoiceBridge.speechIntentLauncher = null
-        AndroidVoiceBridge.micPermissionLauncher = null
         AndroidReportBridge.shareFileDelegate = null
         AndroidReportBridge.saveDocumentLauncher = null
         PlatformReceiptPicker.delegate = null

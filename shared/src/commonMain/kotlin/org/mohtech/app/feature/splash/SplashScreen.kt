@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,10 +40,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.jetbrains.compose.resources.painterResource
 import org.mohtech.app.core.theme.RaqeemColors
+import raqeemkmp.shared.generated.resources.Res
+import raqeemkmp.shared.generated.resources.raqeem_logo_icon
 
 /**
  * Raqeem (رقيم) Interactive Splash Screen
@@ -59,7 +64,7 @@ import org.mohtech.app.core.theme.RaqeemColors
 fun SplashScreen(
     onSplashFinished: () -> Unit,
     modifier: Modifier = Modifier,
-    displayDurationMillis: Long = 1600L
+    displayDurationMillis: Long = 3500L
 ) {
     var hasFinished by remember { mutableStateOf(false) }
 
@@ -87,43 +92,71 @@ fun SplashScreen(
     val progress = animProgress.value
 
     // Derived animation phases
-    val sealScale = (0.82f + 0.18f * (progress / 0.45f).coerceIn(0f, 1f))
-    val sealAlpha = (progress / 0.35f).coerceIn(0f, 1f)
-    val textAlpha = ((progress - 0.25f) / 0.4f).coerceIn(0f, 1f)
-    val badgeAlpha = ((progress - 0.5f) / 0.4f).coerceIn(0f, 1f)
+    val sealScale = (0.72f + 0.28f * (progress / 0.38f).coerceIn(0f, 1f))
+    val sealAlpha = (progress / 0.28f).coerceIn(0f, 1f)
+    val textAlpha = ((progress - 0.22f) / 0.35f).coerceIn(0f, 1f)
+    val badgeAlpha = ((progress - 0.45f) / 0.35f).coerceIn(0f, 1f)
 
-    // Pulse wave micro-interaction
+    // Dual staggered sonar pulse waves
     val infiniteTransition = rememberInfiniteTransition(label = "splashPulse")
     val pulseScale by infiniteTransition.animateFloat(
         initialValue = 1.0f,
-        targetValue = 1.28f,
+        targetValue = 1.42f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "pulseScale"
     )
     val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.30f,
+        initialValue = 0.40f,
         targetValue = 0.0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = LinearEasing),
+            animation = tween(durationMillis = 1600, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "pulseAlpha"
     )
+    val secondaryPulseScale by infiniteTransition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.65f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, delayMillis = 550, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "secondaryPulseScale"
+    )
+    val secondaryPulseAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.24f,
+        targetValue = 0.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, delayMillis = 550, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "secondaryPulseAlpha"
+    )
+    val floatOffsetY by infiniteTransition.animateFloat(
+        initialValue = -3f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "floatOffsetY"
+    )
+    val exitAlpha = if (progress > 0.90f) {
+        (1f - (progress - 0.90f) / 0.10f).coerceIn(0f, 1f)
+    } else {
+        1f
+    }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(RaqeemColors.BackgroundSlate)
+            .alpha(exitAlpha)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = { triggerFinish() }
-            )
     ) {
         val isLandscape = maxWidth > maxHeight
 
@@ -141,7 +174,9 @@ fun SplashScreen(
                     sealScale = sealScale,
                     sealAlpha = sealAlpha,
                     pulseScale = pulseScale,
-                    pulseAlpha = pulseAlpha
+                    pulseAlpha = pulseAlpha,
+                    secondaryPulseScale = secondaryPulseScale,
+                    secondaryPulseAlpha = secondaryPulseAlpha
                 )
 
                 Spacer(modifier = Modifier.width(36.dp))
@@ -198,7 +233,9 @@ fun SplashScreen(
                     sealScale = sealScale,
                     sealAlpha = sealAlpha,
                     pulseScale = pulseScale,
-                    pulseAlpha = pulseAlpha
+                    pulseAlpha = pulseAlpha,
+                    secondaryPulseScale = secondaryPulseScale,
+                    secondaryPulseAlpha = secondaryPulseAlpha
                 )
 
                 Spacer(modifier = Modifier.height(28.dp))
@@ -249,6 +286,8 @@ private fun BrandSeal(
     sealAlpha: Float,
     pulseScale: Float,
     pulseAlpha: Float,
+    secondaryPulseScale: Float,
+    secondaryPulseAlpha: Float,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -257,37 +296,64 @@ private fun BrandSeal(
             .alpha(sealAlpha),
         contentAlignment = Alignment.Center
     ) {
-        // Subtle emerald pulse ring
+        // Ambient Emerald halo
         Box(
             modifier = Modifier
-                .size(88.dp)
+                .size(124.dp)
+                .clip(RoundedCornerShape(40.dp))
+                .background(
+                    androidx.compose.ui.graphics.Brush.radialGradient(
+                        colors = listOf(
+                            RaqeemColors.EmeraldGreen.copy(alpha = 0.28f * sealAlpha),
+                            RaqeemColors.EmeraldGreen.copy(alpha = 0.0f)
+                        )
+                    )
+                )
+        )
+
+        // Outer staggered sonar ring
+        Box(
+            modifier = Modifier
+                .size(92.dp)
+                .scale(secondaryPulseScale)
+                .clip(RoundedCornerShape(32.dp))
+                .border(
+                    1.dp,
+                    RaqeemColors.EmeraldGreen.copy(alpha = secondaryPulseAlpha * sealAlpha),
+                    RoundedCornerShape(32.dp)
+                )
+        )
+
+        // Primary emerald pulse ring
+        Box(
+            modifier = Modifier
+                .size(92.dp)
                 .scale(pulseScale)
                 .clip(RoundedCornerShape(30.dp))
                 .border(
-                    1.dp,
+                    1.5.dp,
                     RaqeemColors.EmeraldGreen.copy(alpha = pulseAlpha * sealAlpha),
                     RoundedCornerShape(30.dp)
                 )
         )
 
-        // Precision Seal Squircle
+        // Precision Seal Squircle with official Raqeem Logo
         Box(
             modifier = Modifier
-                .size(88.dp)
+                .size(92.dp)
                 .clip(RoundedCornerShape(26.dp))
-                .background(RaqeemColors.SurfaceElevated)
                 .border(
                     1.5.dp,
-                    RaqeemColors.EmeraldGreen.copy(alpha = 0.55f),
+                    RaqeemColors.EmeraldGreen.copy(alpha = 0.65f),
                     RoundedCornerShape(26.dp)
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = "ر",
-                color = RaqeemColors.EmeraldGreen,
-                fontSize = 48.sp,
-                fontWeight = FontWeight.Bold
+            Image(
+                painter = painterResource(Res.drawable.raqeem_logo_icon),
+                contentDescription = "شعار رقيم",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
             )
         }
     }
@@ -389,9 +455,10 @@ private fun AcousticWaveformBars(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        listOf(h1, h2, h3, h4, h5).forEachIndexed { index, heightVal ->
+        val heights = listOf(h1 * 0.75f, h2, h4, h3 * 1.35f, h2 * 0.9f, h4 * 0.8f, h5)
+        heights.forEachIndexed { index, heightVal ->
             val effectiveHeight = (heightVal * settleMultiplier).coerceAtLeast(3f)
-            val barAlpha = if (index == 2) 0.95f else 0.7f
+            val barAlpha = if (index == 3) 1f else if (index in 2..4) 0.85f else 0.65f
             Box(
                 modifier = Modifier
                     .width(3.dp)

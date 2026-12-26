@@ -21,8 +21,8 @@ class FakeTranscriber(
         InstalledModel(
             id = "tiny",
             name = "Whisper Tiny (Offline)",
-            fileName = "ggml-tiny-q5_1.bin",
-            sizeBytes = 31_000_000L,
+            fileName = "ggml-tiny.bin",
+            sizeBytes = 75_000_000L,
             isInstalled = true,
             isDefault = true
         )
@@ -85,6 +85,7 @@ class FakeAudioRecorder(
     var startRecordingCount: Int = 0
     var stopRecordingCount: Int = 0
     var releaseCount: Int = 0
+    var clearTempAudioCacheCount: Int = 0
 
     private var amplitudeCallback: ((Float) -> Unit)? = null
     private var errorCallback: ((SpeechError) -> Unit)? = null
@@ -116,6 +117,10 @@ class FakeAudioRecorder(
     override fun release() {
         releaseCount++
         isRecordingState = false
+    }
+
+    override fun clearTempAudioCache() {
+        clearTempAudioCacheCount++
     }
 
     fun emitAmplitude(amplitude: Float) {

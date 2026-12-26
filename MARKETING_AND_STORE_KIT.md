@@ -82,26 +82,124 @@
 
 ---
 
-## 🎨 دليل شاشات العرض الترويجية للمتجر (Play Store 5-Screenshot Set)
+## 🎨 دليل شاشات العرض الترويجية للمتجر (Play Store V3 5-Screenshot Set)
 
-| رقم الشاشة | العنوان الترويجي العلوي (Headline) | محتوى الشاشة المعروض (Visual Mockup) | الميزة الإضافية البارزة |
-| :---: | :--- | :--- | :--- |
-| **01** | **تحدث بطبيعتك.. تسجيل فوري بالصوت** | واجهة تسجيل صوتي زمردية مع موجات ترددية دقيقة ونطق: «بنزين بـ 50 شيكل» مع شيت المراجعة الفورية | *ذكاء صوتي 100% محلي دون إنترنت* |
-| **02** | **تقارير تفاعلية وتصدير Excel و PDF** | تبويب التقارير يعرض الرسم البياني الأسبوعي مع أزرار التصدير الفوري لمصنف XLSX وتقرير PDF | *تصدير محلي بنقرة واحدة ومشاركة مباشرة* |
-| **03** | **مين دفع ولمن؟ قسمة النفقات بذكاء** | تبويب السجل يبرز عملية تشاركية «عشاء بيني وبين أحمد على حساب أحمد» مع خيار السحب للحذف | *حساب حصص الشركاء وإنهاء حيرة القطية* |
-| **04** | **رادار الميزانية وتخصيص الحدود** | شاشة رادار الإنفاق مع بطاقة الميزانية الأسبوعية ونافذة تعديل سقف الصرف المالي | *تحكم كامل بنفقاتك وبداية أسبوعك المفضلة* |
-| **05** | **أمان مطلق بدون إنترنت ومحلل البنوك** | تبويب الإعدادات مع درع الخصوصية الأخضر «0 خوادم» وتحليل فوري لرسائل البنوك النصية | *بياناتك ملكك وحدك ولا تغادر هاتفك* |
+| رقم الشاشة | الملف المولّد (Nano Banana) | العنوان الترويجي العلوي (Headline) | محتوى الشاشة المعروض (Visual Mockup) | الميزة الإضافية البارزة |
+| :---: | :--- | :--- | :--- | :--- |
+| **01** | `docs/marketing/screenshot_01_voice_review_v3.png` | **تحدث بطبيعتك.. تسجيل فوري بالصوت** | واجهة التسجيل الصوتي الزمردية + شيت المراجعة الفوري (`بنزين 50 ₪` و `قهوة 25 ر.س`) | *ذكاء صوتي عربي محلي 100% دون إنترنت* |
+| **02** | `docs/marketing/screenshot_02_receivables_v3.png` | **مين دفع ولمن؟ دفتر مستحقات ذكي** | شاشة المستحقات (`لك عند الآخرين` / `عليك للآخرين`) وعملية `عشاء مع أحمد 120 ج.م` مع شريط التسديد | *حساب حصص الشركاء وإنهاء حيرة القطية* |
+| **03** | `docs/marketing/screenshot_03_reports_export_v3.png` | **تقارير احترافية وتصدير Excel و PDF** | تبويب التقارير والرسوم الأسبوعية مع أزرار تصدير Excel (5 صفحات بمعادلات تلقائية) وPDF | *تصدير محلي بنقرة واحدة ومشاركة مباشرة* |
+| **04** | `docs/marketing/screenshot_04_budget_radar_v3.png` | **رادار الميزانية والتحكم بالإنفاق** | بطاقة رادار الإنفاق الأسبوعي مع العداد المتدحرج وقائمة المصاريف بعملات متعددة | *تحكم كامل بنفقاتك وبداية أسبوعك المفضلة* |
+| **05** | `docs/marketing/screenshot_05_offline_privacy_v3.png` | **خصوصية 100% بدون إنترنت أو خوادم** | تبويب الإعدادات مع درع الأمان (`0 خوادم • تشفير محلي`) ومحلل رسائل البنوك النصية | *بياناتك ملكك وحدك ولا تغادر هاتفك* |
 
 ---
 
-## 🖼️ حزم الأصول الرسومية للمتجر (Store Graphic Assets)
+## 🖼️ حزم الأصول الرسومية للمتجر (Store Graphic Assets — V3)
 
 1. **أيقونة التطبيق عالية الدقة (High-Res App Icon):**
-   - الأبعاد: `512 x 512 px` (PNG 32-bit).
+   - الملف: `docs/marketing/app_icon_512.jpg` (`512 x 512 px`).
    - التصميم: شعار هندسي فاخر لحرف "ر" يندمج بسلاسة مع موجة صوتية زمردية `#00C48C` ولمسة سماوية `#22D3EE` على خلفية كحلي داكن `#0E131F`.
 2. **صورة الميزة الإعلانية (Feature Graphic):**
-   - الأبعاد: `1024 x 500 px`.
-   - التصميم: هاتف ثلاثي الأبعاد يعرض واجهة رقيم، محاط بأمواج صوتية وشارة «100% أوفلاين»، مع عنوان عربي بارز: **رقيم • ذكاء المصاريف بالصوت والتقارير الفورية**.
-3. **صور العرض (Screenshots 1-5):**
-   - الدقة: `1080 x 2400 px` أو `1080 x 1920 px`.
-   - النمط: هواتف حديثة بإطارات رفيعة وخلفيات داكنة موحدة، مع نصوص عربية عريضة بخط Cairo وشارات تفاعلية.
+   - الملف: `docs/marketing/feature_graphic_v3_1024x500.png` (نسبة `1024 x 500 px`).
+   - التصميم: هاتف داكن يعرض واجهة رقيم V3، محاط بموجة صوتية زمردية وشارة «100% Offline • 0 Servers»، مع عنوان عربي بارز: **رقيم • مصاريفك وديونك بالصوت.. بدون إنترنت**.
+3. **صور العرض الترويجية (Screenshots 1–5):**
+   - الملفات: `docs/marketing/screenshot_01_voice_review_v3.png` إلى `screenshot_05_offline_privacy_v3.png` (نسبة `9:16`).
+   - النمط: هواتف حديثة بخلفيات `#0E131F` موحدة، عناوين عربية عالية التباين، وأمثلة عملات عربية متنوعة (شيكل `₪`، ريال `ر.س`، جنيه `ج.م`).
+
+---
+
+## 🌍 توطين صفحة المتجر بالإنجليزية (Google Play Store Listing — `en-US`)
+
+> **ملاحظة:** توطين الصفحة بالإنجليزية أساسي لأن نسبة كبيرة من المستخدمين في الوطن العربي يضبطون لغة متجر Google Play على الإنجليزية.
+
+* **App Name (≤ 30 chars):** `Raqeem: Offline Voice Expense`
+* **Short Description (≤ 80 chars):**
+  > `Track & split expenses by Arabic voice 100% offline, with Excel & PDF export.`
+
+### Full Description (`en-US`)
+
+```markdown
+Tired of manual expense trackers that demand monthly subscriptions, clutter your screen, and upload your sensitive financial life to unknown cloud servers?
+
+Meet **Raqeem (رقيم)** — the Arabic-first, **100% Offline Voice Expense Tracker & Shared Accounting Ledger**, built from the ground up to understand your natural spoken dialect in under 2 seconds!
+
+🎙️ **Speak Naturally — Raqeem Understands:**
+Skip the tedious typing. Tap the mic and speak just like you do every day:
+• "Fuel 50 shekels" / «بنزين بـ 50 شيكل»
+• "Coffee and cake 25 riyals" / «قهوة وكيكة بـ 25 ريال»
+• "Supermarket 180 pounds" / «سوبرماركت 180 جنيه»
+• "Dinner 120 between me and Ahmed, paid by Ahmed"
+Our on-device Arabic speech & dialect NLP engine extracts the amount, category, currency, and split shares instantly — with **zero internet connection**.
+
+👥 **Who Paid Whom? Smart Receivables & Debt Ledger:**
+Whether traveling with friends, sharing housing, or splitting daily bills, Raqeem tracks every share, partial settlement, and balance ("Owed to you" vs. "You owe") accurately down to minor currency units.
+
+📊 **Interactive Weekly Budget Radar & 5-Sheet Excel / PDF Export:**
+• Real-time weekly budget radar with customizable week start day (Sat / Sun / Mon).
+• Multi-currency support (ILS, SAR, EGP, JOD, USD, AED) without mixing totals.
+• One-tap local export to a **5-sheet Excel (.xlsx)** workbook with auto-SUM formulas or clean **PDF** reports.
+
+🛡️ **Zero Servers. Absolute Privacy:**
+• **No `INTERNET` permission** in the app manifest — your voice and financial records never leave your phone.
+• Encrypted local SQLite storage with Android Keystore protection.
+• Zero ads, zero trackers, zero accounts required.
+
+💳 **Local Bank SMS Parsing:**
+Paste or import local bank transaction SMS alerts (Bank of Palestine, Al Rajhi, CIB, SNB) to turn them into categorized entries in one tap.
+
+Download **Raqeem** today and experience private, voice-first financial clarity.
+```
+
+* **English ASO Keywords:** `offline expense tracker, arabic voice expense, split bills offline, debt ledger, shared expenses, export excel expenses, pdf budget report, privacy finance app, no internet money manager`
+
+---
+
+## 🎬 سيناريو فيديو الـ Promo القصير لـ Google Play (20 ثانية — YouTube)
+
+> يُرفع على YouTube غير مدرج أو عام (Unlisted/Public) ويُربط في خانة **Promo Video** داخل Google Play Console.
+
+| التوقيت | المشهد البصري (Visual) | النص على الشاشة (On-Screen Text) | التعليق الصوتي (Voiceover — حيوي وسريع) |
+| :---: | :--- | :--- | :--- |
+| **0:00 – 0:03** *(Hook)* | لقطة قريبة لإبهام يضغط زر الميكروفون الزمردي في رقيم والموجة الصوتية تتفاعل فوراً | **تكتب مصاريفك يدوي؟!** | "لسه بتضيع وقتك في كتابة كل مصروف يدوي؟" |
+| **0:03 – 0:08** *(Voice Demo)* | المستخدم ينطق: *«بنزين بـ 50 شيكل وقهوة بـ 25 ريال»* فتظهر فوراً بطاقتا المراجعة في `ExpenseReviewSheet` | **تكلّم بلهجتك.. في ثانيتين** | "مع رقيم، احكي بلهجتك: بنزين وقهوة.. ورقيم بيفهم المبلغ والتصنيف فوراً!" |
+| **0:08 – 0:13** *(Split & Ledger)* | انتقال سريع لشاشة المستحقات (`ReceivablesScreen`) مع شريط تقسيم فاتورة «عشاء مع أحمد 120 جنيه» وتسديد جزئي | **مين دفع ولمن؟ محسوبة بدقة** | "وإذا الطلعة مشتركة؟ دفتر المستحقات بيحسب حصة كل شخص وبيحفظلك الديون بدون لخبطة." |
+| **0:13 – 0:17** *(Export & Privacy)* | ضغطة على تصدير Excel (5 صفحات) وPDF + ظهور درع الخصوصية الأخضر «0 خوادم • بدون إنترنت» | **تصدير Excel و PDF • 100% أوفلاين** | "صدّر تقاريرك Excel و PDF بضغطة، وكل بياناتك بتضل مشفّرة ع جهازك بدون نت." |
+| **0:17 – 0:20** *(CTA)* | شعار رقيم `#00C48C` مع أيقونة Google Play | **حمّل رقيم مجاناً الآن** | "رقيم.. خصوصية كاملة وذكاء صوتي في جيبك." |
+
+---
+
+## 🚀 خطة حملة الإطلاق والمختبرين الأوائل (12-Tester Closed Testing Campaign)
+
+تفرض Google Play على الحسابات الشخصية الجديدة اختباراً مغلقاً بمشاركة **12 مختبراً على الأقل لمدة 14 يوماً متصلة** قبل السماح بالإطلاق العام (Production).
+
+### 1. جدول الـ 14 يوماً السريع
+* **الأيام 1–2 (التجنيد):** إنشاء قائمة **Google Group** أو جمع 15–20 إيميل Gmail (لاحتياط انسحاب أحدهم) ونشر دعوة «الوصول المبكر» على X وLinkedIn ومجموعات التقنية العربية.
+* **الأيام 3–7 (الاستخدام الفعلي):** مشاركة رابط **Opt-in** مع المختبرين وطلب تجربة 3 سيناريوهات محددة (تسجيل صوتي باللهجة، قسمة فاتورة في دفتر المستحقات، تصدير Excel/PDF).
+* **الأيام 8–12 (التحسين السريع):** جمع الملاحظات، رفع تحديث `versionCode = 2` لمعالجة أي ملاحظة بصرية أو لغوية (جوجل تحب رؤية تفاعل وتحديث أثناء الاختبار المغلق).
+* **الأيام 13–14 (التقديم للإنتاج):** التأكد من استمرار 12+ مختبراً فعّالاً لمدة 14 يوماً كاملة ثم تقديم طلب **Apply for Production**.
+
+### 2. منشورات جاهزة للنشر (Copy-Paste)
+
+**منشور X / تويتر (مختصر وجذاب):**
+> أخيراً: تطبيق مصاريف عربي يفهم لهجتك بالصوت **100% بدون إنترنت** 🎙️🛡️
+> ✅ تسجّل مصاريفك في ثانيتين باللهجة الدارجة (شيكل، ريال، جنيه، دينار)
+> ✅ دفتر مستحقات ذكي (لك وعليك) لتقسيم الطلعات
+> ✅ تصدير Excel بـ 5 صفحات و PDF محلياً
+> ✅ صفر خوادم، صفر اشتراكات، وبدون إذن إنترنت!
+>
+> نبحث عن **15 مختبراً أوائل** لتجربة نسخة Android على Google Play قبل الإطلاق الرسمي.
+> اكتب "تم" أو أرسل بريد Gmail في الخاص ليصلك رابط التجربة فوراً 👇
+
+**منشور LinkedIn (احترافي — مع فيديو `raqeem_cinematic_launch_linkedin_16x9.mp4`):**
+> معظم تطبيقات إدارة المصاريف تطلب منك كتابة كل عملية يدوياً، أو ترفع بياناتك المالية الحساسة إلى خوادم سحابية.
+>
+> خلال الأشهر الماضية عملت على تطوير **رقيم (Raqeem)** بتقنية Kotlin Multiplatform: مساعد مالي عربي يعمل **بالكامل على الجهاز (On-Device AI)** دون اتصال بالإنترنت:
+> • تفريغ صوتي محلي + تحليل للهجات العربية
+> • دفتر محاسبي للمستحقات والتسويات الجزئية
+> • تقارير Excel (5 أوراق بمعادلات تلقائية) و PDF بضغطة واحدة
+> • تشفير محلي كامل وبدون إذن `INTERNET` أصلاً
+>
+> نطلق الآن مرحلة **الوصول المبكر (Closed Beta)** على Google Play ونرحب بانضمام 15 مختبراً من المهتمين بالتقنية والمنتجات المالية لتجربة التطبيق ومشاركتنا آراءهم. علّق بـ «مهتم» لإرسال رابط الانضمام!
+
+**نص Reels / TikTok (مع فيديو `raqeem_cinematic_launch_reels_9x16.mp4`):**
+> **النص المرافق:** تطبيق مصاريف عربي بالصوت وبدون نت 100% 🎙️🔒 احكي بلهجتك «بنزين بـ 50» أو «عشاء بيني وبين أحمد» وهو يحسب ويقسّم ويصدر Excel لحاله! رابط تجربة النسخة المبكرة في البايو 👇 #تطبيقات #تنظيم_المال #ذكاء_اصطناعي #رقيم

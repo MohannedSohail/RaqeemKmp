@@ -94,167 +94,105 @@ actual class PdfReportWriter actual constructor(context: Any?) {
 
         drawHeader()
 
-        try {
-            // 1. Currency Totals Summary Box (مصروفي، لي، عليّ، المسدد، المتبقي)
-            if (report.currencySummaries.isNotEmpty() || report.totalsByCurrency.isNotEmpty()) {
-                val summarySb = StringBuilder()
-                if (report.currencySummaries.isNotEmpty()) {
-                    report.currencySummaries.forEach { (curr, s) ->
-                        summarySb.append(
-                            "[$curr] مصروفي: ${formatPdfNum(s.myExpenseTotal)} | لي: ${formatPdfNum(s.receivableTotal)} | عليّ: ${formatPdfNum(s.payableTotal)} | المسدد: ${formatPdfNum(s.settledTotal)} | المتبقي: ${formatPdfNum(s.remainingTotal)}\n"
-                        )
-                    }
-                } else {
-                    summarySb.append("الإجماليات: ")
-                    report.totalsByCurrency.forEach { (curr, sum) ->
-                        summarySb.append("${formatPdfNum(sum)} $curr   ")
-                    }
-                }
-                summarySb.append("(${report.totalOperationsCount} عمليات)")
+        // 1. Currency Totals Summary Box
+        if (report.totalsByCurrency.isNotEmpty()) {
+            fillPaint.color = Color.rgb(248, 250, 252)
+            canvas.drawRoundRect(RectF(margin, y, pageWidth - margin, y + 36f), 6f, 6f, fillPaint)
 
-                val sumPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(15, 23, 42)
-                    textSize = 9.5f
-                    typeface = Typeface.DEFAULT_BOLD
-                }
-                val sumLayout = createRtlLayout(summarySb.toString().trim(), sumPaint, contentWidth.toInt() - 16)
-                val boxHeight = (sumLayout.height + 16f).coerceAtLeast(36f)
-                fillPaint.color = Color.rgb(248, 250, 252)
-                canvas.drawRoundRect(RectF(margin, y, pageWidth - margin, y + boxHeight), 6f, 6f, fillPaint)
-                canvas.save()
-                canvas.translate(margin + 8f, y + 8f)
-                sumLayout.draw(canvas)
-                canvas.restore()
-
-                y += boxHeight + 10f
+            val summarySb = StringBuilder("الإجماليات: ")
+            report.totalsByCurrency.forEach { (curr, sum) ->
+                summarySb.append("$sum $curr   ")
             }
+            summarySb.append("(${report.totalOperationsCount} عمليات)")
 
-            // 2. Table Header
-            fun drawTableHeader() {
-                fillPaint.color = Color.rgb(241, 245, 249)
-                canvas.drawRoundRect(RectF(margin, y, pageWidth - margin, y + 22f), 4f, 4f, fillPaint)
-
-                val thPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(71, 85, 105)
-                    textSize = 7.5f
-                    typeface = Typeface.DEFAULT_BOLD
-                }
-
-                // Columns right-to-left across 515pt width
-                drawCellRtl(canvas, "التاريخ واليوم", thPaint, margin + 435f, y + 4f, 76)
-                drawCellRtl(canvas, "البند", thPaint, margin + 350f, y + 4f, 82)
-                drawCellRtl(canvas, "الكلي/حصتي", thPaint, margin + 292f, y + 4f, 55)
-                drawCellRtl(canvas, "الطرف", thPaint, margin + 235f, y + 4f, 54)
-                drawCellRtl(canvas, "لي/عليّ", thPaint, margin + 195f, y + 4f, 36)
-                drawCellRtl(canvas, "الدين/المسدد/المتبقي", thPaint, margin + 105f, y + 4f, 86)
-                drawCellRtl(canvas, "الحالة", thPaint, margin + 54f, y + 4f, 48)
-                drawCellRtl(canvas, "آخر سداد", thPaint, margin + 4f, y + 4f, 48)
-
-                y += 24f
+            val sumPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
             }
+            val sumLayout = createRtlLayout(summarySb.toString(), sumPaint, contentWidth.toInt() - 16)
+            canvas.save()
+            canvas.translate(margin + 8f, y + 10f)
+            sumLayout.draw(canvas)
+            canvas.restore()
 
-            drawTableHeader()
-
-            val rowPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(30, 41, 59)
-                textSize = 7.5f
-                typeface = Typeface.DEFAULT
-            }
-
-            fun ensureSpace(neededHeight: Float) {
-                if (y + neededHeight > pageHeight - margin - 30f) {
-                    drawFooter(canvas, pageNumber)
-                    document.finishPage(page)
-
-                    pageNumber++
-                    pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
-                    page = document.startPage(pageInfo)
-                    canvas = page.canvas
-                    y = margin
-
-                    drawHeader()
-                    drawTableHeader()
-                }
-            }
-
-            for (row in report.unifiedRows) {
-                val dateLayout = createRtlLayout(if (row.isSubRow) "↳" else row.dateAndDay, rowPaint, 76)
-                val titleLayout = createRtlLayout(if (row.isSubRow) "↳ ${row.title}" else row.title, rowPaint, 82)
-                val amtText = if (row.isSubRow) "—" else "${formatPdfNum(row.totalAmount)} / ${formatPdfNum(row.myShare)} ${row.currency}"
-                val amtLayout = createRtlLayout(amtText, rowPaint, 55)
-                val partyLayout = createRtlLayout(row.partyName, rowPaint, 54)
-                val dirLayout = createRtlLayout(row.direction.labelArabic, rowPaint, 36)
-                val debtText = if (row.debtAmount > 0.0) {
-                    "${formatPdfNum(row.debtAmount)} / ${formatPdfNum(row.settledAmount)} / ${formatPdfNum(row.remainingAmount)}"
-                } else {
-                    "—"
-                }
-                val debtLayout = createRtlLayout(debtText, rowPaint, 86)
-                val statusLayout = createRtlLayout(row.status.labelArabic, rowPaint, 48)
-                val lastSettleLayout = createRtlLayout(row.lastSettledDate, rowPaint, 48)
-
-                val rowHeight = maxOf(
-                    16f,
-                    dateLayout.height.toFloat(),
-                    titleLayout.height.toFloat(),
-                    amtLayout.height.toFloat(),
-                    partyLayout.height.toFloat(),
-                    debtLayout.height.toFloat(),
-                    lastSettleLayout.height.toFloat()
-                ) + 6f
-
-                ensureSpace(rowHeight)
-
-                fun drawPrebuilt(layout: StaticLayout, x: Float, top: Float) {
-                    canvas.save()
-                    canvas.translate(x, top)
-                    layout.draw(canvas)
-                    canvas.restore()
-                }
-
-                drawPrebuilt(dateLayout, margin + 435f, y + 2f)
-                drawPrebuilt(titleLayout, margin + 350f, y + 2f)
-                drawPrebuilt(amtLayout, margin + 292f, y + 2f)
-                drawPrebuilt(partyLayout, margin + 235f, y + 2f)
-                drawPrebuilt(dirLayout, margin + 195f, y + 2f)
-                drawPrebuilt(debtLayout, margin + 105f, y + 2f)
-                drawPrebuilt(statusLayout, margin + 54f, y + 2f)
-                drawPrebuilt(lastSettleLayout, margin + 4f, y + 2f)
-
-                y += rowHeight
-
-                for (settle in row.settlements) {
-                    val settleLabel = if (settle.isVoided) {
-                        "• ${settle.dateAndDay}: ${formatPdfNum(settle.amount)} ${row.currency} (ملغاة)"
-                    } else {
-                        "• ${settle.dateAndDay}: سداد ${formatPdfNum(settle.amount)} ${row.currency}"
-                    }
-                    val settleLayout = createRtlLayout(settleLabel, rowPaint, contentWidth.toInt() - 24)
-                    val sHeight = settleLayout.height + 4f
-                    ensureSpace(sHeight)
-                    drawPrebuilt(settleLayout, margin + 12f, y)
-                    y += sHeight
-                }
-
-                fillPaint.color = Color.rgb(241, 245, 249)
-                canvas.drawRect(margin, y, pageWidth - margin, y + 1f, fillPaint)
-                y += 3f
-            }
-
-            drawFooter(canvas, pageNumber)
-            document.finishPage(page)
-
-            val out = ByteArrayOutputStream()
-            document.writeTo(out)
-            return out.toByteArray()
-        } finally {
-            document.close()
+            y += 48f
         }
-    }
 
-    private fun formatPdfNum(value: Double): String {
-        val rounded = kotlin.math.round(value * 100.0) / 100.0
-        return if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
+        // 2. Table Header
+        fun drawTableHeader() {
+            fillPaint.color = Color.rgb(241, 245, 249)
+            canvas.drawRoundRect(RectF(margin, y, pageWidth - margin, y + 20f), 4f, 4f, fillPaint)
+
+            val thPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(71, 85, 105)
+                textSize = 9f
+                typeface = Typeface.DEFAULT_BOLD
+            }
+
+            // Columns right-to-left: Date, Title, Amount, Currency, Category, Payer
+            drawCellRtl(canvas, "التاريخ", thPaint, margin + 420f, y + 3f, 90)
+            drawCellRtl(canvas, "البند", thPaint, margin + 280f, y + 3f, 130)
+            drawCellRtl(canvas, "المبلغ", thPaint, margin + 210f, y + 3f, 60)
+            drawCellRtl(canvas, "العملة", thPaint, margin + 160f, y + 3f, 40)
+            drawCellRtl(canvas, "التصنيف", thPaint, margin + 85f, y + 3f, 70)
+            drawCellRtl(canvas, "الدافع", thPaint, margin + 10f, y + 3f, 70)
+
+            y += 24f
+        }
+
+        drawTableHeader()
+
+        // 3. Table Rows
+        val rowPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(30, 41, 59)
+            textSize = 9f
+            typeface = Typeface.DEFAULT
+        }
+
+        for (item in report.items) {
+            // Check if page overflow
+            if (y > pageHeight - margin - 40f) {
+                // Draw footer on current page
+                drawFooter(canvas, pageNumber)
+                document.finishPage(page)
+
+                pageNumber++
+                pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+                page = document.startPage(pageInfo)
+                canvas = page.canvas
+                y = margin
+
+                drawHeader()
+                drawTableHeader()
+            }
+
+            val date = Instant.fromEpochMilliseconds(item.timestamp).toLocalDateTime(timeZone).date
+            val dateStr = "${date.monthNumber}/${date.dayOfMonth}"
+            val amtFormatted = if (item.amount % 1.0 == 0.0) "${item.amount.toInt()}" else "${item.amount}"
+
+            drawCellRtl(canvas, dateStr, rowPaint, margin + 420f, y + 2f, 90)
+            drawCellRtl(canvas, item.title, rowPaint, margin + 280f, y + 2f, 130)
+            drawCellRtl(canvas, amtFormatted, rowPaint, margin + 210f, y + 2f, 60)
+            drawCellRtl(canvas, item.currency, rowPaint, margin + 160f, y + 2f, 40)
+            drawCellRtl(canvas, item.category.arabicTitle, rowPaint, margin + 85f, y + 2f, 70)
+            drawCellRtl(canvas, item.payer.name, rowPaint, margin + 10f, y + 2f, 70)
+
+            // hairline bottom line
+            fillPaint.color = Color.rgb(241, 245, 249)
+            canvas.drawRect(margin, y + 16f, pageWidth - margin, y + 17f, fillPaint)
+
+            y += 18f
+        }
+
+        // Draw footer on last page
+        drawFooter(canvas, pageNumber)
+        document.finishPage(page)
+
+        val out = ByteArrayOutputStream()
+        document.writeTo(out)
+        document.close()
+        return out.toByteArray()
     }
 
     private fun drawCellRtl(

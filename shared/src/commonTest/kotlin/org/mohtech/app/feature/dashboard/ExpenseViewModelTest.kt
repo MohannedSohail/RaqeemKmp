@@ -10,13 +10,16 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import org.mohtech.app.ai.audio.VoiceEngine
+import org.mohtech.app.ai.audio.VoicePlaybackController
 import org.mohtech.app.ai.nlp.LocalDialectExpenseParser
 import org.mohtech.app.ai.whisper.FakeAudioRecorder
 import org.mohtech.app.ai.whisper.FakeTranscriber
 import org.mohtech.app.ai.whisper.SpeechError
+import org.mohtech.app.data.model.Allocation
 import org.mohtech.app.data.model.ExpenseCategory
 import org.mohtech.app.data.model.ExpenseItem
+import org.mohtech.app.data.model.ExpenseRecordType
+import org.mohtech.app.data.model.ExpenseSplit
 import org.mohtech.app.data.model.Payer
 import org.mohtech.app.data.model.ProofType
 import org.mohtech.app.data.repository.LocalExpenseRepository
@@ -68,54 +71,6 @@ class FakeAppPreferences : AppPreferences {
     override fun setWeeklyBudget(budget: Double) { weeklyBudget = budget }
 }
 
-class FakeVoiceEngine(
-    var available: Boolean = true
-) : VoiceEngine {
-    var isListening = false
-    var startListeningCount = 0
-    var stopListeningCount = 0
-    var releaseCount = 0
-    var onResultCb: ((String) -> Unit)? = null
-    var onAmplitudeCb: ((Float) -> Unit)? = null
-    var onErrorCb: ((String) -> Unit)? = null
-
-    override fun isAvailable(): Boolean = available
-
-    override fun startListening(
-        onResult: (String) -> Unit,
-        onAmplitudeChanged: (Float) -> Unit,
-        onError: (String) -> Unit
-    ) {
-        isListening = true
-        startListeningCount++
-        onResultCb = onResult
-        onAmplitudeCb = onAmplitudeChanged
-        onErrorCb = onError
-    }
-
-    override fun stopListening() {
-        isListening = false
-        stopListeningCount++
-    }
-
-    override fun release() {
-        isListening = false
-        releaseCount++
-    }
-
-    fun emitResult(text: String) {
-        onResultCb?.invoke(text)
-    }
-
-    fun emitAmplitude(amplitude: Float) {
-        onAmplitudeCb?.invoke(amplitude)
-    }
-
-    fun emitError(error: String) {
-        onErrorCb?.invoke(error)
-    }
-}
-
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpenseViewModelTest {
 
@@ -124,7 +79,8 @@ class ExpenseViewModelTest {
     private lateinit var preferences: FakeAppPreferences
     private lateinit var repository: LocalExpenseRepository
     private lateinit var parser: LocalDialectExpenseParser
-    private lateinit var fakeVoiceEngine: FakeVoiceEngine
+    private lateinit var fakeTranscriber: FakeTranscriber
+    private lateinit var fakeAudioRecorder: FakeAudioRecorder
     private lateinit var viewModel: ExpenseViewModel
 
     @BeforeTest
@@ -134,8 +90,15 @@ class ExpenseViewModelTest {
         preferences = FakeAppPreferences()
         repository = LocalExpenseRepository(storage, preferences)
         parser = LocalDialectExpenseParser()
-        fakeVoiceEngine = FakeVoiceEngine(available = true)
-        viewModel = ExpenseViewModel(repository, preferences, parser, fakeVoiceEngine)
+        fakeTranscriber = FakeTranscriber(transcribeResultText = "دفعت خمسين شيكل بنزين")
+        fakeAudioRecorder = FakeAudioRecorder()
+        viewModel = ExpenseViewModel(
+            repository = repository,
+            preferences = preferences,
+            parser = parser,
+            transcriber = fakeTranscriber,
+            audioRecorder = fakeAudioRecorder
+        )
     }
 
     @AfterTest
@@ -237,15 +200,15 @@ class ExpenseViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.isRecording)
-        assertEquals(1, fakeVoiceEngine.startListeningCount)
-        assertTrue(fakeVoiceEngine.isListening)
+        assertEquals(1, fakeAudioRecorder.startRecordingCount)
+        assertTrue(fakeAudioRecorder.isRecording())
 
         // 2. Audio amplitude feedback
-        fakeVoiceEngine.emitAmplitude(0.75f)
+        fakeAudioRecorder.emitAmplitude(0.75f)
         assertEquals(0.75f, viewModel.uiState.value.recordingAmplitude)
 
-        // 3. Engine emits recognized Arabic speech
-        fakeVoiceEngine.emitResult("دفعت خمسين شيكل بنزين")
+        // 3. User stops recording and Whisper transcribes Arabic speech
+        viewModel.handleIntent(ExpenseIntent.StopRecording)
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.isRecording)
@@ -274,13 +237,20 @@ class ExpenseViewModelTest {
 
         assertFalse(viewModel.uiState.value.isRecording)
         assertEquals(0f, viewModel.uiState.value.recordingAmplitude)
-        assertEquals(1, fakeVoiceEngine.stopListeningCount)
+        assertEquals(1, fakeAudioRecorder.stopRecordingCount)
     }
 
     @Test
     fun testVoiceRecordingFallbackWhenEngineUnavailable() = runTest(testDispatcher) {
-        val unavailableEngine = FakeVoiceEngine(available = false)
-        val fallbackVm = ExpenseViewModel(repository, preferences, parser, unavailableEngine)
+        val unavailableTranscriber = FakeTranscriber(isModelReadyState = false)
+        val unavailableRecorder = FakeAudioRecorder()
+        val fallbackVm = ExpenseViewModel(
+            repository = repository,
+            preferences = preferences,
+            parser = parser,
+            transcriber = unavailableTranscriber,
+            audioRecorder = unavailableRecorder
+        )
         advanceUntilIdle()
 
         assertFalse(fallbackVm.uiState.value.isHardwareSpeechAvailable)
@@ -291,22 +261,29 @@ class ExpenseViewModelTest {
         // Should not start recording; instead display Polite Fallback Sheet
         assertFalse(fallbackVm.uiState.value.isRecording)
         assertTrue(fallbackVm.uiState.value.showFallbackManualSheet)
-        assertEquals(0, unavailableEngine.startListeningCount)
+        assertEquals(0, unavailableRecorder.startRecordingCount)
     }
 
     @Test
     fun testVoiceRecordingPermissionDeniedFallback() = runTest(testDispatcher) {
+        val deniedRecorder = FakeAudioRecorder(errorToEmitOnStart = SpeechError.PermissionDenied)
+        val deniedVm = ExpenseViewModel(
+            repository = repository,
+            preferences = preferences,
+            parser = parser,
+            transcriber = fakeTranscriber,
+            audioRecorder = deniedRecorder
+        )
         advanceUntilIdle()
-        viewModel.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
+        deniedVm.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.isRecording)
 
-        // Speech engine indicates permission denied
-        fakeVoiceEngine.emitError("PERMISSION_DENIED")
-        advanceUntilIdle()
-
-        assertFalse(viewModel.uiState.value.isRecording)
-        assertTrue(viewModel.uiState.value.showFallbackManualSheet)
+        assertFalse(deniedVm.uiState.value.isRecording)
+        assertFalse(deniedVm.uiState.value.showFallbackManualSheet)
+        assertTrue(
+            deniedVm.uiState.value.showPermissionRationaleDialog ||
+                deniedVm.uiState.value.showPermissionRationaleSheet
+        )
     }
 
     @Test
@@ -319,7 +296,7 @@ class ExpenseViewModelTest {
 
         assertTrue(viewModel.uiState.value.showFallbackManualSheet)
         assertFalse(viewModel.uiState.value.isRecording)
-        assertEquals(0, fakeVoiceEngine.startListeningCount)
+        assertEquals(0, fakeAudioRecorder.startRecordingCount)
     }
 
     @Test
@@ -328,14 +305,14 @@ class ExpenseViewModelTest {
         viewModel.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.isRecording)
-        assertEquals(1, fakeVoiceEngine.startListeningCount)
+        assertEquals(1, fakeAudioRecorder.startRecordingCount)
 
         // Second duplicate call while already recording
         viewModel.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.isRecording)
-        // Should not have triggered startListening again
-        assertEquals(1, fakeVoiceEngine.startListeningCount)
+        // Should not have triggered startRecording again
+        assertEquals(1, fakeAudioRecorder.startRecordingCount)
     }
 
     @Test
@@ -347,51 +324,73 @@ class ExpenseViewModelTest {
         viewModel.handleIntent(ExpenseIntent.StopRecording)
         advanceUntilIdle()
 
-        assertEquals(0, fakeVoiceEngine.stopListeningCount)
+        assertEquals(0, fakeAudioRecorder.stopRecordingCount)
         assertFalse(viewModel.uiState.value.isRecording)
     }
 
     @Test
     fun testBlankSpokenTextEmitsToastAndDoesNotOpenReview() = runTest(testDispatcher) {
+        val blankTranscriber = FakeTranscriber(transcribeResultText = "   ")
+        val blankRecorder = FakeAudioRecorder()
+        val blankVm = ExpenseViewModel(
+            repository = repository,
+            preferences = preferences,
+            parser = parser,
+            transcriber = blankTranscriber,
+            audioRecorder = blankRecorder
+        )
         advanceUntilIdle()
-        viewModel.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
+        blankVm.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.isRecording)
+        assertTrue(blankVm.uiState.value.isRecording)
 
-        // Engine returns blank string
-        fakeVoiceEngine.emitResult("   ")
+        blankVm.handleIntent(ExpenseIntent.StopRecording)
         advanceUntilIdle()
 
-        assertFalse(viewModel.uiState.value.isRecording)
-        assertNull(viewModel.uiState.value.reviewSheetPendingBatch)
+        assertFalse(blankVm.uiState.value.isRecording)
+        assertNull(blankVm.uiState.value.reviewSheetPendingBatch)
+        assertTrue(blankVm.uiState.value.showFallbackManualSheet)
     }
 
     @Test
     fun testSpeechTimeoutErrorResetsRecordingState() = runTest(testDispatcher) {
+        val slowTranscriber = FakeTranscriber(delayMs = 35_000L)
+        val recorder = FakeAudioRecorder()
+        val timeoutVm = ExpenseViewModel(
+            repository = repository,
+            preferences = preferences,
+            parser = parser,
+            transcriber = slowTranscriber,
+            audioRecorder = recorder
+        )
         advanceUntilIdle()
-        viewModel.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
+        timeoutVm.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.isRecording)
+        assertTrue(timeoutVm.uiState.value.isRecording)
 
-        fakeVoiceEngine.emitError("SPEECH_TIMEOUT")
+        timeoutVm.handleIntent(ExpenseIntent.StopRecording)
+        testScheduler.advanceTimeBy(31_000L)
         advanceUntilIdle()
 
-        assertFalse(viewModel.uiState.value.isRecording)
-        assertEquals(0f, viewModel.uiState.value.recordingAmplitude)
+        assertFalse(timeoutVm.uiState.value.isRecording)
+        assertEquals(0f, timeoutVm.uiState.value.recordingAmplitude)
+        assertTrue(timeoutVm.uiState.value.showFallbackManualSheet)
     }
 
     @Test
-    fun testVoiceEngineReleasedWhenViewModelCleared() = runTest(testDispatcher) {
-        assertEquals(0, fakeVoiceEngine.releaseCount)
+    fun testVoicePipelineReleasedWhenViewModelCleared() = runTest(testDispatcher) {
+        assertEquals(0, fakeAudioRecorder.releaseCount)
+        assertEquals(0, fakeTranscriber.releaseCount)
 
         viewModel.onCleared()
 
-        assertEquals(1, fakeVoiceEngine.releaseCount)
+        assertEquals(1, fakeAudioRecorder.releaseCount)
+        assertEquals(1, fakeTranscriber.releaseCount)
     }
 
     @Test
-    fun testVoiceRecordingFallbackWhenVoiceEngineIsNull() = runTest(testDispatcher) {
-        val nullEngineVm = ExpenseViewModel(repository, preferences, parser, null)
+    fun testVoiceRecordingFallbackWhenVoiceHardwareIsNull() = runTest(testDispatcher) {
+        val nullEngineVm = ExpenseViewModel(repository, preferences, parser)
         advanceUntilIdle()
 
         assertFalse(nullEngineVm.uiState.value.isHardwareSpeechAvailable)
@@ -702,7 +701,7 @@ class ExpenseViewModelTest {
 
         val state = whisperVm.uiState.value
         assertFalse(state.isRecording)
-        assertTrue(state.showFallbackManualSheet, "Expected fallback manual sheet to open on PermissionDenied")
+        assertFalse(state.showFallbackManualSheet, "Expected fallback manual sheet NOT to open on PermissionDenied")
         assertTrue(
             state.showPermissionRationaleDialog || state.showPermissionRationaleSheet,
             "Expected microphone permission rationale sheet/dialog to be displayed"
@@ -921,103 +920,83 @@ class ExpenseViewModelTest {
     }
 
     @Test
-    fun testDualBranchSpeechRecognitionFallsBackToVoiceEngineWhenWhisperNotReady() = runTest(testDispatcher) {
+    fun testWhisperModelNotReadyDoesNotStartRecordingAndOpensFallback() = runTest(testDispatcher) {
         val fakeTranscriber = FakeTranscriber(isModelReadyState = false)
         val fakeRecorder = FakeAudioRecorder()
-        val fakeEngine = FakeVoiceEngine(available = true)
-        val dualBranchVm = ExpenseViewModel(
+        val whisperOnlyVm = ExpenseViewModel(
             repository = repository,
             preferences = preferences,
             parser = parser,
-            voiceEngine = fakeEngine,
             transcriber = fakeTranscriber,
             audioRecorder = fakeRecorder
         )
         advanceUntilIdle()
 
-        dualBranchVm.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
+        whisperOnlyVm.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
         advanceUntilIdle()
 
-        // Whisper was not ready, so it must fall back to voiceEngine gracefully
-        assertEquals(0, fakeRecorder.startRecordingCount, "Whisper recorder must not be started when model is not ready")
-        assertEquals(1, fakeEngine.startListeningCount, "voiceEngine must be started as dual-branch fallback")
-        assertTrue(dualBranchVm.uiState.value.isRecording, "ViewModel must indicate active recording state")
-
-        // Emit recognition result from voiceEngine
-        fakeEngine.emitResult("دفعت 40 شيكل خضار")
-        advanceUntilIdle()
-
-        val state = dualBranchVm.uiState.value
-        assertFalse(state.isRecording, "Recording state must be false after recognition")
-        assertNotNull(state.reviewSheetPendingBatch, "Review sheet pending batch must be populated from voiceEngine fallback")
-        assertEquals(1, state.reviewSheetPendingBatch!!.items.size)
-        assertEquals(40.0, state.reviewSheetPendingBatch!!.items.first().amount)
-        assertEquals(ExpenseCategory.GROCERIES, state.reviewSheetPendingBatch!!.items.first().category)
-        assertFalse(state.showFallbackManualSheet, "showFallbackManualSheet must be false when batch is ready")
+        assertEquals(0, fakeRecorder.startRecordingCount, "Whisper recorder must not start when model is missing")
+        val state = whisperOnlyVm.uiState.value
+        assertFalse(state.isHardwareSpeechAvailable)
+        assertFalse(state.isRecording, "ViewModel must not enter recording state when model is not ready")
+        assertTrue(state.showFallbackManualSheet, "Manual fallback sheet must open with explicit error")
+        assertNotNull(state.userErrorMessage)
     }
 
     @Test
-    fun testDualBranchStopRecordingStopsVoiceEngineWhenActive() = runTest(testDispatcher) {
-        val fakeTranscriber = FakeTranscriber(isModelReadyState = false)
-        val fakeRecorder = FakeAudioRecorder()
-        val fakeEngine = FakeVoiceEngine(available = true)
-        val dualBranchVm = ExpenseViewModel(
+    fun testWhisperStopRecordingStopsAudioRecorderCleanly() = runTest(testDispatcher) {
+        val fakeTranscriber = FakeTranscriber(isModelReadyState = true, transcribeResultText = "قهوة ب 15 شيكل")
+        val fakeRecorder = FakeAudioRecorder(recordedPcm = ShortArray(16000) { 1000 })
+        val whisperOnlyVm = ExpenseViewModel(
             repository = repository,
             preferences = preferences,
             parser = parser,
-            voiceEngine = fakeEngine,
             transcriber = fakeTranscriber,
             audioRecorder = fakeRecorder
         )
         advanceUntilIdle()
 
-        dualBranchVm.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
+        whisperOnlyVm.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
         advanceUntilIdle()
-        assertTrue(dualBranchVm.uiState.value.isRecording, "ViewModel must be recording")
-        assertEquals(1, fakeEngine.startListeningCount)
-        assertEquals(0, fakeRecorder.startRecordingCount)
+        assertTrue(whisperOnlyVm.uiState.value.isRecording, "ViewModel must be recording via Whisper")
+        assertEquals(1, fakeRecorder.startRecordingCount)
 
-        // User stops recording: must stop voiceEngine, NOT fakeRecorder
-        dualBranchVm.handleIntent(ExpenseIntent.StopRecording)
+        whisperOnlyVm.handleIntent(ExpenseIntent.StopRecording)
         advanceUntilIdle()
 
-        assertEquals(1, fakeEngine.stopListeningCount, "voiceEngine.stopListening must be invoked")
-        assertEquals(0, fakeRecorder.stopRecordingCount, "audioRecorder.stopRecording must NOT be invoked when voiceEngine was active")
-        assertFalse(dualBranchVm.uiState.value.isRecording, "Recording state must reset to false")
+        assertEquals(1, fakeRecorder.stopRecordingCount, "audioRecorder.stopRecording must be invoked")
+        assertFalse(whisperOnlyVm.uiState.value.isRecording, "Recording state must reset to false")
     }
 
     @Test
-    fun testDualBranchRecognitionTransitionsToReadyAndFinishProcessingReachesIdle() = runTest(testDispatcher) {
-        val fakeTranscriber = FakeTranscriber(isModelReadyState = false)
+    fun testWhisperRecognitionTransitionsToReadyAndFinishProcessingReachesIdle() = runTest(testDispatcher) {
+        val fakeTranscriber = FakeTranscriber(isModelReadyState = true, transcribeResultText = "فاتورة كهرباء 150 شيكل")
         val fakeRecorder = FakeAudioRecorder()
-        val fakeEngine = FakeVoiceEngine(available = true)
-        val dualBranchVm = ExpenseViewModel(
+        val whisperOnlyVm = ExpenseViewModel(
             repository = repository,
             preferences = preferences,
             parser = parser,
-            voiceEngine = fakeEngine,
             transcriber = fakeTranscriber,
             audioRecorder = fakeRecorder
         )
         advanceUntilIdle()
 
-        dualBranchVm.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
+        whisperOnlyVm.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
+        advanceUntilIdle()
+        whisperOnlyVm.handleIntent(ExpenseIntent.StopRecording)
         advanceUntilIdle()
 
-        fakeEngine.emitResult("فاتورة كهرباء 150 شيكل")
-        advanceUntilIdle()
-
-        val readyState = dualBranchVm.uiState.value
+        val readyState = whisperOnlyVm.uiState.value
         assertEquals(ProcessingStage.READY, readyState.processingStage)
         assertNotNull(readyState.reviewSheetPendingBatch)
         assertEquals(150.0, readyState.reviewSheetPendingBatch!!.items.first().amount)
         assertEquals(ExpenseCategory.BILLS, readyState.reviewSheetPendingBatch!!.items.first().category)
 
         // Overlay animation completes and signals ready finished
-        dualBranchVm.handleIntent(ExpenseIntent.FinishProcessingReady)
+        whisperOnlyVm.handleIntent(ExpenseIntent.FinishProcessingReady)
         advanceUntilIdle()
 
-        val idleState = dualBranchVm.uiState.value
+        val idleState = whisperOnlyVm.uiState.value
         assertEquals(ProcessingStage.IDLE, idleState.processingStage, "processingStage must transition to IDLE so review sheet opens")
         assertNotNull(idleState.reviewSheetPendingBatch)
     }
@@ -1263,5 +1242,244 @@ class ExpenseViewModelTest {
         val filtered2 = viewModel.uiState.value.filteredExpenses
         assertEquals(2, filtered2.size)
         assertEquals(filtered2.size, filtered2.map { it.id }.toSet().size, "Filtered items under search must have unique IDs")
+    }
+
+    @Test
+    fun testStopWhisperRecordingPassesDynamicPromptWithCurrencyAndLedgerContacts() = runTest(testDispatcher) {
+        preferences.setPreferredCurrency("ر.س")
+
+        val self = Payer("self", "أنا", isCurrentUser = true)
+        val tariq = Payer("p_tariq", "طارق", isCurrentUser = false)
+        val mazen = Payer("p_mazen", "مازن", isCurrentUser = false)
+        val deletedGhost = Payer("p_deleted", "محذوف", isCurrentUser = false)
+
+        storage.saveExpense(
+            ExpenseItem(
+                id = "exp_rec_prompt_1",
+                title = "عشاء عمل",
+                amount = 120.0,
+                currency = "ر.س",
+                category = ExpenseCategory.DINING,
+                timestamp = 10_000L,
+                payer = self,
+                recordType = ExpenseRecordType.RECEIVABLE,
+                myShare = 0.0,
+                split = ExpenseSplit(
+                    totalAmount = 120.0,
+                    payer = self,
+                    participants = listOf(self, tariq),
+                    amountPerPerson = 60.0,
+                    allocations = listOf(Allocation(id = "alloc_t1", party = tariq, amount = 120.0))
+                )
+            )
+        )
+        storage.saveExpense(
+            ExpenseItem(
+                id = "exp_pay_prompt_2",
+                title = "قهوة",
+                amount = 30.0,
+                currency = "ر.س",
+                category = ExpenseCategory.DINING,
+                timestamp = 20_000L,
+                payer = mazen,
+                recordType = ExpenseRecordType.PAYABLE
+            )
+        )
+        storage.saveExpense(
+            ExpenseItem(
+                id = "exp_deleted_prompt_3",
+                title = "محذوف",
+                amount = 90.0,
+                currency = "ر.س",
+                category = ExpenseCategory.GENERAL,
+                timestamp = 30_000L,
+                payer = deletedGhost,
+                deletedAt = 31_000L
+            )
+        )
+
+        val localTranscriber = FakeTranscriber(transcribeResultText = "بنزين بخمسين ريال")
+        val localRecorder = FakeAudioRecorder()
+        val promptVm = ExpenseViewModel(
+            repository = repository,
+            preferences = preferences,
+            parser = parser,
+            transcriber = localTranscriber,
+            audioRecorder = localRecorder
+        )
+        advanceUntilIdle()
+
+        promptVm.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
+        advanceUntilIdle()
+        promptVm.handleIntent(ExpenseIntent.StopRecording)
+        advanceUntilIdle()
+
+        val config = localTranscriber.lastConfig
+        assertNotNull(config, "Expected transcriber to receive WhisperModelConfig")
+        assertEquals("ar", config.language)
+        assertFalse(config.translate)
+        assertTrue(
+            config.initialPrompt.contains("ريال"),
+            "Dynamic initialPrompt must include active currency phrase for ر.س: ${config.initialPrompt}"
+        )
+        assertTrue(
+            config.initialPrompt.contains("طارق"),
+            "Dynamic initialPrompt must include ReceivablesLedger contact 'طارق': ${config.initialPrompt}"
+        )
+        assertTrue(
+            config.initialPrompt.contains("مازن"),
+            "Dynamic initialPrompt must include external payer 'مازن': ${config.initialPrompt}"
+        )
+        assertFalse(
+            config.initialPrompt.contains("محذوف"),
+            "Dynamic initialPrompt must exclude soft-deleted contact names: ${config.initialPrompt}"
+        )
+        assertTrue(
+            config.initialPrompt.length <= 360,
+            "Dynamic initialPrompt must stay bounded <= 360 chars, got ${config.initialPrompt.length}"
+        )
+    }
+
+    @Test
+    fun testStopWhisperRecordingUpdatesDynamicPromptWhenCurrencyChanges() = runTest(testDispatcher) {
+        val localTranscriber = FakeTranscriber(transcribeResultText = "قهوة بعشرة دولار")
+        val localRecorder = FakeAudioRecorder()
+        val promptVm = ExpenseViewModel(
+            repository = repository,
+            preferences = preferences,
+            parser = parser,
+            transcriber = localTranscriber,
+            audioRecorder = localRecorder
+        )
+        advanceUntilIdle()
+
+        promptVm.handleIntent(ExpenseIntent.SetPreferredCurrency("$"))
+        advanceUntilIdle()
+
+        promptVm.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
+        advanceUntilIdle()
+        promptVm.handleIntent(ExpenseIntent.StopRecording)
+        advanceUntilIdle()
+
+        val config = localTranscriber.lastConfig
+        assertNotNull(config)
+        assertTrue(
+            config.initialPrompt.contains("دولار"),
+            "Updated currency '$' must propagate to dynamic initialPrompt: ${config.initialPrompt}"
+        )
+    }
+
+    @Test
+    fun testTempVoiceAudioCacheCleanedOnConfirmBatch() = runTest(testDispatcher) {
+        advanceUntilIdle()
+        viewModel.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
+        advanceUntilIdle()
+        viewModel.handleIntent(ExpenseIntent.StopRecording)
+        advanceUntilIdle()
+
+        val pendingBatch = viewModel.uiState.value.reviewSheetPendingBatch
+        assertNotNull(pendingBatch)
+        assertEquals(0, fakeAudioRecorder.clearTempAudioCacheCount)
+
+        viewModel.handleIntent(ExpenseIntent.ConfirmBatch(pendingBatch))
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.reviewSheetPendingBatch)
+        assertEquals(
+            1,
+            fakeAudioRecorder.clearTempAudioCacheCount,
+            "Temporary voice audio cache must be cleaned up after confirming batch"
+        )
+    }
+
+    @Test
+    fun testTempVoiceAudioCacheCleanedOnDismissReviewSheet() = runTest(testDispatcher) {
+        advanceUntilIdle()
+        viewModel.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
+        advanceUntilIdle()
+        viewModel.handleIntent(ExpenseIntent.StopRecording)
+        advanceUntilIdle()
+
+        assertNotNull(viewModel.uiState.value.reviewSheetPendingBatch)
+        assertEquals(0, fakeAudioRecorder.clearTempAudioCacheCount)
+
+        viewModel.handleIntent(ExpenseIntent.DismissReviewSheet)
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.reviewSheetPendingBatch)
+        assertEquals(
+            1,
+            fakeAudioRecorder.clearTempAudioCacheCount,
+            "Temporary voice audio cache must be cleaned up after dismissing review sheet"
+        )
+    }
+
+    @Test
+    fun testClearAllLocalDataWipesRepositoryAndAudioCache() = runTest(testDispatcher) {
+        var clearSessionAudioCount = 0
+        val fakePlaybackController = object : VoicePlaybackController {
+            override var isPlaying: Boolean = false
+            override var hasSessionAudio: Boolean = true
+            override fun cacheSessionAudio(pcm16kMono: ShortArray) { hasSessionAudio = true }
+            override fun togglePlayPause(
+                onPlaybackStateChanged: (Boolean) -> Unit,
+                onPlaybackCompleted: () -> Unit
+            ) {}
+            override fun stop() { isPlaying = false }
+            override fun clearSessionAudio() {
+                clearSessionAudioCount++
+                hasSessionAudio = false
+                isPlaying = false
+            }
+            override fun cleanupStaleTempFiles() {}
+            override fun release() {}
+        }
+
+        val vmWithPlayback = ExpenseViewModel(
+            repository = repository,
+            preferences = preferences,
+            parser = parser,
+            transcriber = fakeTranscriber,
+            audioRecorder = fakeAudioRecorder,
+            playbackController = fakePlaybackController
+        )
+        advanceUntilIdle()
+
+        // Seed expenses
+        vmWithPlayback.handleIntent(ExpenseIntent.ParseManualSpeechText("بنزين ب 50 شيكل"))
+        advanceUntilIdle()
+        val batch = vmWithPlayback.uiState.value.reviewSheetPendingBatch
+        assertNotNull(batch)
+        vmWithPlayback.handleIntent(ExpenseIntent.ConfirmBatch(batch))
+        advanceUntilIdle()
+        assertEquals(1, repository.getAllExpenses().size)
+        assertEquals(50.0, vmWithPlayback.uiState.value.todayTotal)
+
+        val clearCountBefore = fakeAudioRecorder.clearTempAudioCacheCount
+        val sessionClearBefore = clearSessionAudioCount
+
+        val collectedEffects = mutableListOf<ExpenseEffect>()
+        val effectJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+            vmWithPlayback.effects.collect { collectedEffects.add(it) }
+        }
+
+        // Trigger ClearAllLocalData
+        vmWithPlayback.handleIntent(ExpenseIntent.ClearAllLocalData)
+        advanceUntilIdle()
+        effectJob.cancel()
+
+        assertTrue(repository.getAllExpenses().isEmpty(), "Repository expenses must be wiped")
+        assertTrue(storage.getAllExpenses().isEmpty(), "Underlying storage must be wiped")
+        assertTrue(vmWithPlayback.uiState.value.recentExpenses.isEmpty())
+        assertTrue(vmWithPlayback.uiState.value.filteredExpenses.isEmpty())
+        assertEquals(0.0, vmWithPlayback.uiState.value.todayTotal)
+        assertEquals(0.0, vmWithPlayback.uiState.value.weeklyTotal)
+        assertFalse(vmWithPlayback.uiState.value.hasVoicePlaybackAudio)
+        assertEquals(sessionClearBefore + 1, clearSessionAudioCount, "VoicePlaybackController.clearSessionAudio() must be called")
+        assertEquals(clearCountBefore + 1, fakeAudioRecorder.clearTempAudioCacheCount, "AudioRecorder temp cache must be cleared")
+        assertTrue(
+            collectedEffects.contains(ExpenseEffect.ShowToast("تم مسح جميع البيانات المحلية")),
+            "Must emit ShowToast(\"تم مسح جميع البيانات المحلية\"), got: $collectedEffects"
+        )
     }
 }

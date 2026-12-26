@@ -258,7 +258,7 @@ class VoicePipelineFallbackTest {
 
         val state = viewModel.uiState.value
         assertFalse(state.isRecording)
-        assertTrue(state.showFallbackManualSheet, "showFallbackManualSheet must be true on PermissionDenied")
+        assertFalse(state.showFallbackManualSheet, "showFallbackManualSheet must be false on PermissionDenied")
         assertTrue(state.showPermissionRationaleDialog, "showPermissionRationaleDialog must be true")
         assertTrue(state.showPermissionRationaleSheet, "showPermissionRationaleSheet must be true")
     }
@@ -379,77 +379,5 @@ class VoicePipelineFallbackTest {
         assertEquals(1, fakeRecorder.stopRecordingCount, "stopRecording must be called if recording was active")
         assertEquals(1, fakeRecorder.releaseCount, "release must be called in finally on onCleared")
         assertEquals(1, fakeTranscriber.releaseCount, "Transcriber release must be called on onCleared")
-    }
-
-    @Test
-    fun testVoiceEngineErrorGuaranteesFallbackSheetOpenAndStopsRecording() = runTest(testDispatcher) {
-        val fakeVoiceEngine = FakeVoiceEngine(available = true)
-        val viewModel = ExpenseViewModel(
-            repository = repository,
-            preferences = preferences,
-            parser = parser,
-            voiceEngine = fakeVoiceEngine
-        )
-        advanceUntilIdle()
-
-        viewModel.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
-        advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.isRecording)
-
-        fakeVoiceEngine.emitError("AUDIO_ERROR")
-        advanceUntilIdle()
-
-        val state = viewModel.uiState.value
-        assertFalse(state.isRecording, "Recording must stop on voice engine error")
-        assertNull(state.reviewSheetPendingBatch)
-        assertTrue(state.showFallbackManualSheet, "Fallback sheet must show on voice engine error")
-    }
-
-    @Test
-    fun testVoiceEngineNoMatchGuaranteesFallbackSheetOpenAndStopsRecording() = runTest(testDispatcher) {
-        val fakeVoiceEngine = FakeVoiceEngine(available = true)
-        val viewModel = ExpenseViewModel(
-            repository = repository,
-            preferences = preferences,
-            parser = parser,
-            voiceEngine = fakeVoiceEngine
-        )
-        advanceUntilIdle()
-
-        viewModel.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
-        advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.isRecording)
-
-        fakeVoiceEngine.emitError("NO_MATCH")
-        advanceUntilIdle()
-
-        val state = viewModel.uiState.value
-        assertFalse(state.isRecording, "Recording must stop on NO_MATCH")
-        assertNull(state.reviewSheetPendingBatch)
-        assertTrue(state.showFallbackManualSheet, "Fallback sheet must show on NO_MATCH")
-    }
-
-    @Test
-    fun testVoiceEngineBlankResultGuaranteesFallbackSheetOpenAndStopsRecording() = runTest(testDispatcher) {
-        val fakeVoiceEngine = FakeVoiceEngine(available = true)
-        val viewModel = ExpenseViewModel(
-            repository = repository,
-            preferences = preferences,
-            parser = parser,
-            voiceEngine = fakeVoiceEngine
-        )
-        advanceUntilIdle()
-
-        viewModel.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
-        advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.isRecording)
-
-        fakeVoiceEngine.emitResult("   ")
-        advanceUntilIdle()
-
-        val state = viewModel.uiState.value
-        assertFalse(state.isRecording, "Recording must stop on blank transcribed text")
-        assertNull(state.reviewSheetPendingBatch)
-        assertTrue(state.showFallbackManualSheet, "Fallback sheet must show on blank transcribed text")
     }
 }

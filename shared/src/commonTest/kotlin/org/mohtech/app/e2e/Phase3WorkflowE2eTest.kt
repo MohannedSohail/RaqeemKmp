@@ -41,7 +41,6 @@ import org.mohtech.app.feature.dashboard.ExpenseEffect
 import org.mohtech.app.feature.dashboard.ExpenseIntent
 import org.mohtech.app.feature.dashboard.ExpenseUiState
 import org.mohtech.app.feature.dashboard.ExpenseViewModel
-import org.mohtech.app.feature.dashboard.FakeVoiceEngine
 import org.mohtech.app.feature.dashboard.MainTab
 import org.mohtech.app.feature.dashboard.MessageKind
 import org.mohtech.app.feature.dashboard.ProcessingStage
@@ -128,7 +127,8 @@ class Phase3WorkflowE2eTest {
     private lateinit var preferences: E2eAppPreferences
     private lateinit var repository: LocalExpenseRepository
     private lateinit var parser: LocalDialectExpenseParser
-    private lateinit var fakeVoiceEngine: FakeVoiceEngine
+    private lateinit var fakeTranscriber: FakeTranscriber
+    private lateinit var fakeAudioRecorder: FakeAudioRecorder
     private lateinit var viewModel: ExpenseViewModel
 
     @BeforeTest
@@ -138,8 +138,15 @@ class Phase3WorkflowE2eTest {
         preferences = E2eAppPreferences()
         repository = LocalExpenseRepository(storage, preferences)
         parser = LocalDialectExpenseParser()
-        fakeVoiceEngine = FakeVoiceEngine(available = true)
-        viewModel = ExpenseViewModel(repository, preferences, parser, fakeVoiceEngine)
+        fakeTranscriber = FakeTranscriber(transcribeResultText = "قهوة بعشرة شيكل")
+        fakeAudioRecorder = FakeAudioRecorder(recordedPcm = generateSyntheticSpeechPcm())
+        viewModel = ExpenseViewModel(
+            repository = repository,
+            preferences = preferences,
+            parser = parser,
+            transcriber = fakeTranscriber,
+            audioRecorder = fakeAudioRecorder
+        )
     }
 
     @AfterTest
@@ -1524,13 +1531,6 @@ class Phase3WorkflowE2eTest {
 
         assertTrue(whisperVm.uiState.value.isRecording)
         assertEquals(1, fakeRecorder.startRecordingCount)
-
-        // Also verify VoiceEngine branch double-tap protection
-        viewModel.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
-        advanceUntilIdle()
-        viewModel.handleIntent(ExpenseIntent.CheckPermissionsAndStartRecord)
-        advanceUntilIdle()
-        assertEquals(1, fakeVoiceEngine.startListeningCount)
     }
 
     @Test
@@ -1595,7 +1595,6 @@ class Phase3WorkflowE2eTest {
             repository = repository,
             preferences = preferences,
             parser = parser,
-            voiceEngine = fakeVoiceEngine,
             transcriber = fakeTranscriber,
             audioRecorder = fakeRecorder
         )
@@ -1609,7 +1608,6 @@ class Phase3WorkflowE2eTest {
 
         assertEquals(1, fakeRecorder.stopRecordingCount)
         assertEquals(1, fakeRecorder.releaseCount)
-        assertEquals(1, fakeVoiceEngine.releaseCount)
         assertEquals(1, fakeTranscriber.releaseCount)
     }
 

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -22,7 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,9 +52,12 @@ fun SettingsTab(
     onSelectCurrency: (String) -> Unit,
     onSelectWeekStartDay: (Int) -> Unit,
     onRequestMicPermission: () -> Unit,
+    onClearAllLocalData: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val haptics = LocalRaqeemHaptics.current
+    var activeLegalDialog by remember { mutableStateOf<LegalDialogType?>(null) }
+    var showClearDataConfirm by remember { mutableStateOf(false) }
 
     val currencies = listOf(
         "₪" to "شيكل",
@@ -326,9 +333,147 @@ fun SettingsTab(
             }
         }
 
+        // Section: Privacy & Legal
+        item {
+            Text(
+                text = "الخصوصية والقانونية",
+                color = RaqeemColors.TextPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+
+        item {
+            val legalEntries = listOf(
+                Triple(LegalDialogType.PRIVACY_POLICY, "سياسة الخصوصية", "معالجة الصوت محلياً دون خوادم"),
+                Triple(LegalDialogType.TERMS_OF_USE, "شروط الاستخدام", "ضوابط استخدام تطبيق رقيم"),
+                Triple(LegalDialogType.OPEN_SOURCE_LICENSES, "التراخيص والمصادر المفتوحة", "FastConformer, Sherpa-ONNX, Cairo, whisper.cpp"),
+                Triple(LegalDialogType.SUPPORT_CONTACT, "التواصل والدعم", "support@raqeem.app")
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(RaqeemColors.SurfaceCard)
+                    .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(16.dp))
+            ) {
+                legalEntries.forEachIndexed { index, (dialogType, title, subtitle) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(color = RaqeemColors.EmeraldGreen.copy(alpha = 0.15f)),
+                                onClick = {
+                                    haptics.perform(HapticKind.TICK)
+                                    activeLegalDialog = dialogType
+                                }
+                            )
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = title,
+                                color = RaqeemColors.TextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = subtitle,
+                                color = RaqeemColors.TextTertiary,
+                                fontSize = 12.sp
+                            )
+                        }
+
+                        RaqeemIcons.Back(size = 16.dp, tint = RaqeemColors.TextSecondary)
+                    }
+
+                    if (index < legalEntries.lastIndex) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(RaqeemColors.HairlineBorder)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Destructive Action: Clear All Local Data
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(RaqeemColors.CoralRose.copy(alpha = 0.08f))
+                    .border(1.dp, RaqeemColors.CoralRose.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = RaqeemColors.CoralRose.copy(alpha = 0.2f)),
+                        onClick = {
+                            haptics.perform(HapticKind.TICK)
+                            showClearDataConfirm = true
+                        }
+                    )
+                    .padding(horizontal = 18.dp, vertical = 14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "مسح جميع البيانات المحلية",
+                            color = RaqeemColors.CoralRose,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "حذف المصاريف والملفات الصوتية المؤقتة من هذا الجهاز",
+                            color = RaqeemColors.TextSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    RaqeemIcons.Trash(size = 18.dp, tint = RaqeemColors.CoralRose)
+                }
+            }
+        }
+
         item {
             Spacer(modifier = Modifier.height(48.dp))
         }
+    }
+
+    activeLegalDialog?.let { dialogType ->
+        LegalInfoDialog(
+            type = dialogType,
+            onDismiss = { activeLegalDialog = null }
+        )
+    }
+
+    if (showClearDataConfirm) {
+        ConfirmClearAllDataDialog(
+            onConfirm = {
+                showClearDataConfirm = false
+                onClearAllLocalData()
+            },
+            onDismiss = { showClearDataConfirm = false }
+        )
     }
 }
 

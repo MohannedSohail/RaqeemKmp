@@ -19,9 +19,3 @@
     public static int e(...);
     public static int wtf(...);
 }
-
-# Strip Kotlin println/print calls in release builds
--assumenosideeffects class kotlin.io.ConsoleKt {
-    public static void println(...);
-    public static void print(...);
-}

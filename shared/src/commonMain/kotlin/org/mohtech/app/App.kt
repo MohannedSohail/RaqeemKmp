@@ -66,8 +66,7 @@ fun App(
                     preferences = preferences,
                     transcriber = transcriber,
                     audioRecorder = recorder,
-                    playbackController = playbackController,
-                    computeDispatcher = kotlinx.coroutines.Dispatchers.Default
+                    playbackController = playbackController
                 )
             }
         }

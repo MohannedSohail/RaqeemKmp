@@ -21,10 +21,11 @@ class WhisperContractsSpecificationTest {
     @Test
     fun testWhisperModelConfigDefaults() {
         val config = WhisperModelConfig()
-        assertEquals("ggml-tiny-q5_1.bin", config.modelFileName, "Default model file must be ggml-tiny-q5_1.bin")
+        assertEquals("ggml-small-q5_1.bin", config.modelFileName, "Default model file must be ggml-small-q5_1.bin")
         assertEquals("ar", config.language, "Default transcription language must be Arabic ('ar')")
         assertFalse(config.translate, "Default translate must be false for Arabic STT")
         assertEquals(4, config.numThreads, "Default thread pool count should be 4 for optimal CPU performance")
+        assertEquals(3, config.beamSize, "Default beamSize must be 3 for Beam Search decoding")
         assertTrue(config.initialPrompt.contains("شيكل"), "Initial prompt must contain Arabic financial terms")
         assertTrue(config.initialPrompt.contains("بنزين"), "Initial prompt must contain Arabic expense keywords")
     }
@@ -109,10 +110,12 @@ class WhisperContractsSpecificationTest {
             modelFileName = "ggml-base.bin",
             language = "ar",
             initialPrompt = "custom prompt",
-            numThreads = 8
+            numThreads = 8,
+            beamSize = 5
         )
         assertEquals("ggml-base.bin", customConfig.modelFileName)
         assertEquals(8, customConfig.numThreads)
+        assertEquals(5, customConfig.beamSize)
         assertEquals("custom prompt", customConfig.initialPrompt)
     }
 

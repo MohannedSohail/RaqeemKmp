@@ -115,11 +115,6 @@ class AndroidRawAudioRecorder(
                     if (isRecordingState.get()) {
                         onError(SpeechError.AudioCapture)
                     }
-                } finally {
-                    isRecordingState.set(false)
-                    try {
-                        record.stop()
-                    } catch (_: Throwable) {}
                 }
             }
         } catch (_: SecurityException) {

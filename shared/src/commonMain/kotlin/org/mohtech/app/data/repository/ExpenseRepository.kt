@@ -10,7 +10,6 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import org.mohtech.app.data.accounting.ReceivablesLedger
 import org.mohtech.app.data.model.ExpenseBatch
 import org.mohtech.app.data.model.ExpenseCategory
 import org.mohtech.app.data.model.ExpenseItem
@@ -46,7 +45,6 @@ class LocalExpenseRepository(
 
     override suspend fun initialize() {
         val loaded = storage.getAllExpenses().distinctBy { it.id }
-        ReceivablesLedger.syncSequencesFromExpenses(loaded)
         _expensesFlow.value = loaded.sortedByDescending { it.timestamp }
     }
 
@@ -157,15 +155,10 @@ class LocalExpenseRepository(
     }
 
     private fun escapeCsvField(value: String): String {
-        val neutralized = if (value.isNotEmpty() && value[0] in charArrayOf('=', '+', '-', '@', '\t', '\r')) {
-            "'$value"
+        return if (value.contains(',') || value.contains('"') || value.contains('\n') || value.contains('\r')) {
+            "\"" + value.replace("\"", "\"\"") + "\""
         } else {
             value
-        }
-        return if (neutralized.contains(',') || neutralized.contains('"') || neutralized.contains('\n') || neutralized.contains('\r')) {
-            "\"" + neutralized.replace("\"", "\"\"") + "\""
-        } else {
-            neutralized
         }
     }
 }

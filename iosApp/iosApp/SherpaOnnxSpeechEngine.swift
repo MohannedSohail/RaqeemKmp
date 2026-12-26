@@ -16,7 +16,7 @@ import sherpa_onnx
  * 2. Copy `sherpa-fastconformer-ar/model.int8.onnx` and `tokens.txt` into `iosApp` bundle resources.
  */
 final class SherpaOnnxSpeechEngine: NSObject, IosSpeechPlatformBridge {
-    private var audioEngine: AVAudioEngine? = nil
+    private var audioEngine: AVAudioEngine? = null
     private var recordedSamples: [Int16] = []
     private let bufferLock = NSLock()
 

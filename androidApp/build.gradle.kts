@@ -23,7 +23,6 @@ dependencies {
 android {
     namespace = "org.mohtech.app"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
-    ndkVersion = "30.0.16248370"
 
     defaultConfig {
         applicationId = "org.mohtech.app"
@@ -34,20 +33,6 @@ android {
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
-        externalNativeBuild {
-            cmake {
-                arguments += listOf(
-                    "-DGGML_NATIVE=OFF",
-                    "-DCMAKE_BUILD_TYPE=Release"
-                )
-            }
-        }
-    }
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "4.1.2"
-        }
     }
     packaging {
         resources {
@@ -57,6 +42,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -71,6 +57,6 @@ android {
         compose = true
     }
     androidResources {
-        noCompress += "bin"
+        noCompress += listOf("ort", "onnx")
     }
 }

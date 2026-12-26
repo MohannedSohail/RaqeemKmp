@@ -90,7 +90,8 @@ class CrossFeatureIntegrationTest {
         // Verify default config targets local file and does not contain remote network URLs
         assertFalse(config.modelFileName.startsWith("http://"), "Model file must not be a remote URL")
         assertFalse(config.modelFileName.startsWith("https://"), "Model file must not be a remote URL")
-        assertEquals("ggml-tiny-q5_1.bin", config.modelFileName)
+        assertEquals("ggml-small-q5_1.bin", config.modelFileName)
+        assertEquals(3, config.beamSize)
         assertEquals("ar", config.language)
         assertFalse(config.translate)
     }

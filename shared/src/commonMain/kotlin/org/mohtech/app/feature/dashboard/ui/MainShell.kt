@@ -3,12 +3,19 @@ package org.mohtech.app.feature.dashboard.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,7 +31,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -42,12 +51,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import org.jetbrains.compose.resources.painterResource
+import raqeemkmp.shared.generated.resources.Res
+import raqeemkmp.shared.generated.resources.raqeem_logo_icon
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.mohtech.app.core.haptics.HapticKind
@@ -245,6 +262,14 @@ fun MainShell(
                     },
                     onReparseText = { text ->
                         viewModel.handleIntent(ExpenseIntent.ReparsePendingText(text))
+                    },
+                    hasVoiceAudio = state.hasVoicePlaybackAudio,
+                    isPlayingVoiceAudio = state.isPlayingVoiceAudio,
+                    onToggleVoicePlayback = {
+                        viewModel.handleIntent(ExpenseIntent.ToggleVoicePlayback)
+                    },
+                    knownContactNames = remember(state.recentExpenses, state.receivableExpenses) {
+                        extractKnownContactNames(state.recentExpenses + state.receivableExpenses)
                     }
                 )
             }
@@ -335,15 +360,14 @@ private fun MainShellTopBar(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(RoundedCornerShape(11.dp))
-                    .background(RaqeemColors.SurfaceElevated)
                     .border(1.dp, RaqeemColors.EmeraldGreen.copy(alpha = 0.35f), RoundedCornerShape(11.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "ر",
-                    color = RaqeemColors.EmeraldGreen,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
+                Image(
+                    painter = painterResource(Res.drawable.raqeem_logo_icon),
+                    contentDescription = "شعار رقيم",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -409,23 +433,31 @@ private fun MainShellTopBar(
             }
         }
 
-        // Quick Keyboard Entry Button
-        Box(
+        // Quick Manual Entry Pill Button (self-explanatory icon + label)
+        Row(
             modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(24.dp))
                 .background(RaqeemColors.SurfaceElevated)
-                .border(1.dp, RaqeemColors.HairlineBorder, CircleShape)
+                .border(1.dp, RaqeemColors.EmeraldGreen.copy(alpha = 0.28f), RoundedCornerShape(24.dp))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(bounded = true, color = RaqeemColors.TextPrimary),
+                    indication = ripple(bounded = true, color = RaqeemColors.EmeraldGreen),
                     onClick = onOpenManualSheet
-                ),
-            contentAlignment = Alignment.Center
+                )
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            RaqeemIcons.Keyboard(
-                size = 18.dp,
-                tint = RaqeemColors.TextSecondary
+            RaqeemIcons.Edit(
+                size = 16.dp,
+                tint = RaqeemColors.EmeraldGreen
+            )
+            Text(
+                text = "إدخال يدوي",
+                color = RaqeemColors.TextPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
             )
         }
     }
@@ -433,50 +465,69 @@ private fun MainShellTopBar(
 
 /**
  * Mobile Bottom Navigation Bar (Portrait)
+ * Equal-width tabs (weight 1f) with a sliding animated pill indicator and spring icon bounce.
  */
 @Composable
 private fun RaqeemBottomNavBar(
     currentTab: MainTab,
     onSelectTab: (MainTab) -> Unit
 ) {
-    Box(
+    val tabs = remember {
+        listOf(
+            MainTab.HOME to "الرئيسية",
+            MainTab.HISTORY to "السجل",
+            MainTab.REPORTS to "التقارير",
+            MainTab.SETTINGS to "الإعدادات"
+        )
+    }
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .background(RaqeemColors.SurfaceElevated)
             .border(width = 1.dp, color = RaqeemColors.HairlineBorder, shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
             .navigationBarsPadding()
-            .height(64.dp)
+            .height(68.dp)
             .padding(horizontal = 8.dp)
     ) {
+        val tabWidth = maxWidth / tabs.size
+        val selectedIndex = currentTab.ordinal.coerceIn(0, tabs.lastIndex)
+        val indicatorOffset by animateDpAsState(
+            targetValue = tabWidth * selectedIndex,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            ),
+            label = "bottomNavIndicatorOffset"
+        )
+
+        // Sliding animated pill indicator
+        Box(
+            modifier = Modifier
+                .offset(x = indicatorOffset)
+                .width(tabWidth)
+                .fillMaxHeight()
+                .padding(horizontal = 6.dp, vertical = 7.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(RaqeemColors.EmeraldGreen.copy(alpha = 0.13f))
+                .border(1.dp, RaqeemColors.EmeraldGreen.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+        )
+
         Row(
             modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BottomNavItem(
-                tab = MainTab.HOME,
-                isSelected = currentTab == MainTab.HOME,
-                title = "الرئيسية",
-                onClick = { onSelectTab(MainTab.HOME) }
-            )
-            BottomNavItem(
-                tab = MainTab.HISTORY,
-                isSelected = currentTab == MainTab.HISTORY,
-                title = "السجل",
-                onClick = { onSelectTab(MainTab.HISTORY) }
-            )
-            BottomNavItem(
-                tab = MainTab.REPORTS,
-                isSelected = currentTab == MainTab.REPORTS,
-                title = "التقارير",
-                onClick = { onSelectTab(MainTab.REPORTS) }
-            )
-            BottomNavItem(
-                tab = MainTab.SETTINGS,
-                isSelected = currentTab == MainTab.SETTINGS,
-                title = "الإعدادات",
-                onClick = { onSelectTab(MainTab.SETTINGS) }
-            )
+            tabs.forEach { (tab, title) ->
+                BottomNavItem(
+                    tab = tab,
+                    isSelected = currentTab == tab,
+                    title = title,
+                    onClick = { onSelectTab(tab) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
         }
     }
 }
@@ -486,34 +537,51 @@ private fun BottomNavItem(
     tab: MainTab,
     isSelected: Boolean,
     title: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val tint = if (isSelected) RaqeemColors.EmeraldGreen else RaqeemColors.TextTertiary
+    val iconScale by animateFloatAsState(
+        targetValue = if (isSelected) 1.12f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "bottomNavIconScale"
+    )
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = RaqeemColors.EmeraldGreen.copy(alpha = 0.15f)),
                 onClick = onClick
             )
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
     ) {
-        when (tab) {
-            MainTab.HOME -> RaqeemIcons.Home(size = 20.dp, tint = tint)
-            MainTab.HISTORY -> RaqeemIcons.List(size = 20.dp, tint = tint)
-            MainTab.REPORTS -> RaqeemIcons.Chart(size = 20.dp, tint = tint)
-            MainTab.SETTINGS -> RaqeemIcons.Settings(size = 20.dp, tint = tint)
+        Box(
+            modifier = Modifier.graphicsLayer {
+                scaleX = iconScale
+                scaleY = iconScale
+            }
+        ) {
+            when (tab) {
+                MainTab.HOME -> RaqeemIcons.Home(size = 20.dp, tint = tint)
+                MainTab.HISTORY -> RaqeemIcons.List(size = 20.dp, tint = tint)
+                MainTab.REPORTS -> RaqeemIcons.Chart(size = 20.dp, tint = tint)
+                MainTab.SETTINGS -> RaqeemIcons.Settings(size = 20.dp, tint = tint)
+            }
         }
         Text(
             text = title,
             color = tint,
             fontSize = 11.sp,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1
         )
     }
 }
@@ -574,17 +642,35 @@ private fun MainTabContainer(
     onViewReceipt: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val saveableStateHolder = rememberSaveableStateHolder()
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
     Box(modifier = modifier) {
         AnimatedContent(
             targetState = state.currentTab,
             transitionSpec = {
-                (fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
-                    scaleIn(initialScale = 0.98f, animationSpec = tween(220, easing = FastOutSlowInEasing)))
-                    .togetherWith(fadeOut(animationSpec = tween(180)))
+                val isForward = targetState.ordinal > initialState.ordinal
+                val directionSign = when {
+                    isForward && isRtl -> -1
+                    isForward && !isRtl -> 1
+                    !isForward && isRtl -> 1
+                    else -> -1
+                }
+                (slideInHorizontally(
+                    animationSpec = tween(180, easing = FastOutSlowInEasing),
+                    initialOffsetX = { fullWidth -> directionSign * (fullWidth / 5) }
+                ) + fadeIn(animationSpec = tween(180, easing = FastOutSlowInEasing)))
+                    .togetherWith(
+                        slideOutHorizontally(
+                            animationSpec = tween(150, easing = FastOutSlowInEasing),
+                            targetOffsetX = { fullWidth -> -directionSign * (fullWidth / 6) }
+                        ) + fadeOut(animationSpec = tween(140))
+                    )
             },
             label = "MainTabTransition"
         ) { targetTab ->
-            when (targetTab) {
+            saveableStateHolder.SaveableStateProvider(key = targetTab.name) {
+                when (targetTab) {
                 MainTab.HOME -> {
                     HomeTab(
                         state = state,
@@ -669,9 +755,13 @@ private fun MainTabContainer(
                         },
                         onRequestMicPermission = {
                             onRequestMicPermission?.invoke()
+                        },
+                        onClearAllLocalData = {
+                            viewModel.handleIntent(ExpenseIntent.ClearAllLocalData)
                         }
                     )
                 }
+            }
             }
         }
 

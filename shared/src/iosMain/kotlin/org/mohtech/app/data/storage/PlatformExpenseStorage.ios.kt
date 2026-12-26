@@ -7,8 +7,6 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
 import co.touchlab.sqliter.DatabaseConfiguration
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import org.mohtech.app.data.model.ExpenseItem
 import org.mohtech.app.db.RaqeemDatabase
 import platform.Foundation.NSDocumentDirectory
@@ -99,8 +97,7 @@ class IosPlatformExpenseStorage : PlatformExpenseStorage {
         SqlDelightExpenseStorage(
             database = database,
             cipher = NoOpFieldCipher,
-            legacyJsonSource = IosLegacyJsonSource(),
-            ioDispatcher = Dispatchers.IO
+            legacyJsonSource = IosLegacyJsonSource()
         )
     }
 

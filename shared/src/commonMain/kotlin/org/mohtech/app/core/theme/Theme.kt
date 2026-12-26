@@ -1,11 +1,11 @@
 package org.mohtech.app.core.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import org.mohtech.app.core.haptics.LocalRaqeemHaptics
@@ -27,12 +27,9 @@ private val DarkColorScheme = darkColorScheme(
     onError = RaqeemColors.TextPrimary
 )
 
-val LocalReduceMotion = staticCompositionLocalOf { false }
-
 @Composable
 fun RaqeemTheme(
     darkTheme: Boolean = true, // Default to Fintech Slate Dark
-    reduceMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = DarkColorScheme
@@ -41,11 +38,10 @@ fun RaqeemTheme(
 
     val haptics = rememberRaqeemHaptics()
 
-    // Enforce Arabic RTL globally and provide RaqeemHaptics & ReduceMotion
+    // Enforce Arabic RTL globally and provide RaqeemHaptics
     CompositionLocalProvider(
         LocalLayoutDirection provides LayoutDirection.Rtl,
-        LocalRaqeemHaptics provides haptics,
-        LocalReduceMotion provides reduceMotion
+        LocalRaqeemHaptics provides haptics
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

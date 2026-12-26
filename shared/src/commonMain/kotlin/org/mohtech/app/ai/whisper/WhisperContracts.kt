@@ -16,11 +16,12 @@ data class InstalledModel(
  * Configuration for an on-device Whisper transcription session.
  */
 data class WhisperModelConfig(
-    val modelFileName: String = "ggml-tiny-q5_1.bin",
+    val modelFileName: String = "ggml-small-q5_1.bin",
     val language: String = "ar",
     val translate: Boolean = false,
-    val initialPrompt: String = "دفعت خمسين شيكل على البنزين، واشتريت قهوة بعشرة شيكل وسوبرماركت بمية وعشرين",
-    val numThreads: Int = 4
+    val initialPrompt: String = "دفعت خمسين شيكل بنزين، قهوة بعشرة شيكل، سوبرماركت بمية وعشرين ريال، عشاء بستين دينار بيني وبين أحمد.",
+    val numThreads: Int = 4,
+    val beamSize: Int = 3
 )
 
 /**
@@ -63,6 +64,7 @@ interface LocalSpeechTranscriber {
 interface WhisperNativeContextBridge {
     fun isLoaded(): Boolean
     fun loadContext(modelPath: String): Long
+    fun loadContextFromFd(fd: Int, offset: Long, length: Long): Long = 0L
     fun freeContext(contextPtr: Long)
     fun fullTranscribe(
         contextPtr: Long,
@@ -72,6 +74,16 @@ interface WhisperNativeContextBridge {
         translate: Boolean,
         initialPrompt: String
     ): String
+
+    fun fullTranscribe(
+        contextPtr: Long,
+        numThreads: Int,
+        pcm: FloatArray,
+        language: String,
+        translate: Boolean,
+        initialPrompt: String,
+        beamSize: Int
+    ): String = fullTranscribe(contextPtr, numThreads, pcm, language, translate, initialPrompt)
 }
 
 /**
@@ -82,6 +94,7 @@ interface RawAudioRecorder {
     fun stopRecording(): ShortArray?
     fun isRecording(): Boolean
     fun release()
+    fun clearTempAudioCache() {}
 }
 
 /**

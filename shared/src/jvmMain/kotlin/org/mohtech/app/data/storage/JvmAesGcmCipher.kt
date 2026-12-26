@@ -2,9 +2,6 @@ package org.mohtech.app.data.storage
 
 import java.io.File
 import java.io.FileOutputStream
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
@@ -93,19 +90,11 @@ class JvmAesGcmFieldCipher(
                 fos.fd.sync()
             }
             applyOwnerOnlyPermissions(tempFile)
-            try {
-                Files.move(
-                    tempFile.toPath(),
-                    keyFile.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE
-                )
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(
-                    tempFile.toPath(),
-                    keyFile.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING
-                )
+            if (keyFile.exists()) {
+                keyFile.delete()
+            }
+            if (!tempFile.renameTo(keyFile)) {
+                keyFile.writeBytes(keyBytes)
             }
             applyOwnerOnlyPermissions(keyFile)
         } finally {

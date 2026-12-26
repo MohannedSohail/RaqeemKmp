@@ -132,6 +132,11 @@ class AndroidSherpaTranscriber(
     override fun isModelReady(): Boolean {
         val appContext = context ?: AndroidContextHolder.context
         if (appContext != null && hasFastConformerAssets(appContext)) {
+            idleScope.launch {
+                recognizerMutex.withLock {
+                    ensureRecognizerLocked(appContext)
+                }
+            }
             return true
         }
         return fallback?.isModelReady() ?: false
@@ -211,13 +216,6 @@ class AndroidSherpaTranscriber(
 
     override fun release() {
         idleUnloadJob?.cancel()
-        if (trimCallbackRegistered) {
-            try {
-                (context ?: AndroidContextHolder.context)?.applicationContext?.unregisterComponentCallbacks(trimCallbacks)
-            } catch (_: Throwable) {
-            }
-            trimCallbackRegistered = false
-        }
         idleScope.launch { releaseLocked() }
         fallback?.release()
     }

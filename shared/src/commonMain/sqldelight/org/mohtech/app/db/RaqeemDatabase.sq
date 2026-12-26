@@ -322,11 +322,3 @@ voidSettlementById:
 UPDATE ledger_settlements
 SET voided_at = :voidedAt
 WHERE id = :id;
-
-selectSortOrderById:
-SELECT sort_order FROM expenses
-WHERE id = :id;
-
-selectExpenseIdBySettlementId:
-SELECT expense_id FROM ledger_settlements
-WHERE id = :id;

@@ -6,10 +6,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -42,10 +45,13 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -88,6 +94,19 @@ fun VoiceProcessingOverlay(
 ) {
     val isVisible = stage != ProcessingStage.IDLE
     val haptics = LocalRaqeemHaptics.current
+    var elapsedSeconds by remember { mutableStateOf(0) }
+
+    LaunchedEffect(isVisible) {
+        if (isVisible) {
+            elapsedSeconds = 0
+            while (true) {
+                kotlinx.coroutines.delay(1000L)
+                elapsedSeconds += 1
+            }
+        } else {
+            elapsedSeconds = 0
+        }
+    }
 
     LaunchedEffect(stage) {
         if (stage != ProcessingStage.IDLE) {
@@ -115,15 +134,40 @@ fun VoiceProcessingOverlay(
                 ) { /* Scrim eats outside taps */ },
             contentAlignment = Alignment.BottomCenter
         ) {
+            val cardTopTransition = rememberInfiniteTransition(label = "CardTopShimmer")
+            val topSweep by cardTopTransition.animateFloat(
+                initialValue = -200f,
+                targetValue = 900f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(2200, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "TopSweep"
+            )
+            val readyScale by animateFloatAsState(
+                targetValue = if (stage == ProcessingStage.READY) 1.015f else 1.0f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                label = "ReadyCardPop"
+            )
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 560.dp)
+                    .scale(readyScale)
                     .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .background(RaqeemColors.SurfaceCard)
                     .border(
                         width = 1.dp,
-                        color = RaqeemColors.HairlineBorder,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                RaqeemColors.HairlineBorder,
+                                RaqeemColors.EmeraldGreen.copy(alpha = 0.45f),
+                                RaqeemColors.HairlineBorder
+                            ),
+                            start = Offset(topSweep, 0f),
+                            end = Offset(topSweep + 220f, 0f)
+                        ),
                         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
                     )
                     .navigationBarsPadding()
@@ -205,6 +249,7 @@ fun VoiceProcessingOverlay(
                 // Result Preview Skeleton / Content
                 ProcessingResultPreview(
                     stage = stage,
+                    elapsedSeconds = elapsedSeconds,
                     pendingBatch = pendingBatch
                 )
 
@@ -249,31 +294,85 @@ private fun ProcessingCentralGraphic(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
+            animation = tween(1100, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "ArcRotation"
     )
-
-    val breathingBreath by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.85f,
+    val counterRotation by infiniteTransition.animateFloat(
+        initialValue = 360f,
+        targetValue = 0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(800, easing = FastOutSlowInEasing),
+            animation = tween(2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "CounterArcRotation"
+    )
+    val pulseGlow by infiniteTransition.animateFloat(
+        initialValue = 0.08f,
+        targetValue = 0.24f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "WaveformBreathing"
+        label = "PulseGlow"
+    )
+
+    val bar1 by infiniteTransition.animateFloat(
+        initialValue = 0.28f, targetValue = 0.72f,
+        animationSpec = infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "b1"
+    )
+    val bar2 by infiniteTransition.animateFloat(
+        initialValue = 0.45f, targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(tween(520, delayMillis = 90, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "b2"
+    )
+    val bar3 by infiniteTransition.animateFloat(
+        initialValue = 0.95f, targetValue = 0.35f,
+        animationSpec = infiniteRepeatable(tween(460, delayMillis = 160, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "b3"
+    )
+    val bar4 by infiniteTransition.animateFloat(
+        initialValue = 0.40f, targetValue = 0.88f,
+        animationSpec = infiniteRepeatable(tween(500, delayMillis = 120, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "b4"
+    )
+    val bar5 by infiniteTransition.animateFloat(
+        initialValue = 0.25f, targetValue = 0.65f,
+        animationSpec = infiniteRepeatable(tween(440, delayMillis = 60, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "b5"
     )
 
     Box(
-        modifier = modifier.size(96.dp),
+        modifier = modifier.size(104.dp),
         contentAlignment = Alignment.Center
     ) {
+        // Ambient Emerald Glow inside the ring
+        Box(
+            modifier = Modifier
+                .size(84.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            RaqeemColors.EmeraldGreen.copy(alpha = pulseGlow),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 2.dp.toPx()
+            val strokeWidth = 2.5.dp.toPx()
             val diameter = size.minDimension - strokeWidth
             val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
             val arcSize = Size(diameter, diameter)
+
+            val innerInset = 7.dp.toPx()
+            val innerDiameter = size.minDimension - innerInset * 2f
+            val innerTopLeft = Offset(innerInset, innerInset)
+            val innerArcSize = Size(innerDiameter, innerDiameter)
 
             // Background quiet hairline ring
             drawArc(
@@ -286,16 +385,25 @@ private fun ProcessingCentralGraphic(
                 style = Stroke(width = strokeWidth)
             )
 
-            // Dynamic Emerald Progress Arc
+            // Dynamic Emerald Progress Arcs
             if (stage != ProcessingStage.READY) {
                 drawArc(
                     color = RaqeemColors.EmeraldGreen,
                     startAngle = rotation,
-                    sweepAngle = 100f,
+                    sweepAngle = 105f,
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
                     style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = RaqeemColors.EmeraldGreen.copy(alpha = 0.35f),
+                    startAngle = counterRotation,
+                    sweepAngle = 70f,
+                    useCenter = false,
+                    topLeft = innerTopLeft,
+                    size = innerArcSize,
+                    style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
                 )
             } else {
                 drawArc(
@@ -313,7 +421,7 @@ private fun ProcessingCentralGraphic(
         // Inner graphic: waveform bars or checkmark
         if (stage == ProcessingStage.READY) {
             RaqeemIcons.Check(
-                size = 36.dp,
+                size = 38.dp,
                 tint = RaqeemColors.EmeraldGreen,
                 strokeWidth = 2.5.dp
             )
@@ -323,21 +431,22 @@ private fun ProcessingCentralGraphic(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val heights = listOf(0.4f, 0.7f, 1.0f, 0.7f, 0.4f)
-                val ampFactor = if (stage == ProcessingStage.FINALIZING_AUDIO) {
-                    amplitude.coerceIn(0.2f, 1.0f)
+                val barRatios = listOf(bar1, bar2, bar3, bar4, bar5)
+                val ampScale = if (stage == ProcessingStage.FINALIZING_AUDIO) {
+                    amplitude.coerceIn(0.45f, 1.0f)
                 } else {
-                    breathingBreath
+                    1f
                 }
 
-                heights.forEach { baseHeightRatio ->
-                    val barHeight = (28.dp * (baseHeightRatio * ampFactor).coerceIn(0.25f, 1.0f))
+                barRatios.forEachIndexed { idx, ratio ->
+                    val barHeight = (30.dp * (ratio * ampScale).coerceIn(0.22f, 1.0f))
+                    val alpha = if (idx == 2) 1f else 0.82f
                     Box(
                         modifier = Modifier
-                            .width(3.dp)
+                            .width(3.5.dp)
                             .height(barHeight)
-                            .clip(RoundedCornerShape(1.5.dp))
-                            .background(RaqeemColors.EmeraldGreen)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(RaqeemColors.EmeraldGreen.copy(alpha = alpha))
                     )
                 }
             }
@@ -356,33 +465,81 @@ private fun ProcessingStepIndicator(
         ProcessingStage.UNDERSTANDING, ProcessingStage.READY -> 3
         ProcessingStage.IDLE -> 0
     }
+    val labels = listOf("الصوت", "التفريغ", "التحليل")
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 32.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        for (i in 1..3) {
-            val isCurrentOrCompleted = i <= step
-            val dotColor = if (isCurrentOrCompleted) RaqeemColors.EmeraldGreen else RaqeemColors.TextTertiary.copy(alpha = 0.35f)
-
-            Box(
-                modifier = Modifier
-                    .size(if (i == step) 8.dp else 6.dp)
-                    .clip(CircleShape)
-                    .background(dotColor)
-            )
-
-            if (i < 3) {
-                val lineColor = if (step > i) RaqeemColors.EmeraldGreen else RaqeemColors.HairlineBorder
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            for (i in 1..3) {
+                val isCurrentOrCompleted = i <= step
+                val dotSize by animateDpAsState(
+                    targetValue = if (i == step) 11.dp else 7.dp,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                    label = "StepDotSize$i"
+                )
+                val dotColor = if (isCurrentOrCompleted) {
+                    RaqeemColors.EmeraldGreen
+                } else {
+                    RaqeemColors.TextTertiary.copy(alpha = 0.35f)
+                }
 
                 Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(1.dp)
-                        .background(lineColor)
+                        .size(dotSize)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                )
+
+                if (i < 3) {
+                    val lineProgress by animateFloatAsState(
+                        targetValue = if (step > i) 1f else 0f,
+                        animationSpec = tween(350, easing = FastOutSlowInEasing),
+                        label = "StepTrack$i"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(2.dp)
+                            .padding(horizontal = 4.dp)
+                            .clip(RoundedCornerShape(1.dp))
+                            .background(RaqeemColors.HairlineBorder)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(lineProgress)
+                                .height(2.dp)
+                                .background(RaqeemColors.EmeraldGreen)
+                        )
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            labels.forEachIndexed { idx, label ->
+                val stepIndex = idx + 1
+                val isActive = stepIndex == step
+                val isDone = stepIndex < step || stage == ProcessingStage.READY
+                Text(
+                    text = label,
+                    color = when {
+                        isActive -> RaqeemColors.EmeraldGreen
+                        isDone -> RaqeemColors.TextSecondary
+                        else -> RaqeemColors.TextTertiary.copy(alpha = 0.6f)
+                    },
+                    fontSize = 11.sp,
+                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal
                 )
             }
         }
@@ -392,15 +549,16 @@ private fun ProcessingStepIndicator(
 @Composable
 private fun ProcessingResultPreview(
     stage: ProcessingStage,
+    elapsedSeconds: Int,
     pendingBatch: ExpenseBatch?,
     modifier: Modifier = Modifier
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "ShimmerTransition")
     val shimmerTranslate by infiniteTransition.animateFloat(
         initialValue = -300f,
-        targetValue = 300f,
+        targetValue = 600f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = LinearEasing),
+            animation = tween(1400, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "ShimmerTranslate"
@@ -408,13 +566,23 @@ private fun ProcessingResultPreview(
 
     val shimmerBrush = Brush.linearGradient(
         colors = listOf(
-            RaqeemColors.SurfaceElevated,
-            RaqeemColors.SurfaceElevated.copy(alpha = 0.4f),
-            RaqeemColors.SurfaceElevated
+            RaqeemColors.HairlineBorder.copy(alpha = 0.35f),
+            RaqeemColors.EmeraldGreen.copy(alpha = 0.22f),
+            RaqeemColors.HairlineBorder.copy(alpha = 0.35f)
         ),
         start = Offset(shimmerTranslate, 0f),
-        end = Offset(shimmerTranslate + 200f, 0f)
+        end = Offset(shimmerTranslate + 220f, 0f)
     )
+
+    val stageHint = when (stage) {
+        ProcessingStage.FINALIZING_AUDIO -> "تنظيف الضوضاء وتجهيز المقاطع الصوتية..."
+        ProcessingStage.TRANSCRIBING -> "تحليل اللهجة والأرقام والعملات محلياً..."
+        ProcessingStage.UNDERSTANDING -> "استخراج المبلغ والتصنيف وتفاصيل المشاركة..."
+        ProcessingStage.READY -> "جاهز للمراجعة"
+        ProcessingStage.IDLE -> ""
+    }
+
+    val secsFormatted = "00:${elapsedSeconds.toString().padStart(2, '0')}"
 
     Box(
         modifier = modifier
@@ -422,7 +590,7 @@ private fun ProcessingResultPreview(
             .clip(RoundedCornerShape(14.dp))
             .background(RaqeemColors.SurfaceElevated)
             .border(1.dp, RaqeemColors.HairlineBorder, RoundedCornerShape(14.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         if (stage == ProcessingStage.READY && pendingBatch != null && pendingBatch.items.isNotEmpty()) {
             val item = pendingBatch.items.first()
@@ -447,20 +615,49 @@ private fun ProcessingResultPreview(
         } else {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AnimatedContent(
+                        targetState = stageHint,
+                        transitionSpec = {
+                            (fadeIn(tween(240)) + slideInVertically(tween(240)) { 6 })
+                                .togetherWith(fadeOut(tween(180)) + slideOutVertically(tween(180)) { -6 })
+                        },
+                        modifier = Modifier.weight(1f),
+                        label = "StageHintTransition"
+                    ) { hint ->
+                        Text(
+                            text = hint,
+                            color = RaqeemColors.TextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(RaqeemColors.EmeraldGreen.copy(alpha = 0.14f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = secsFormatted,
+                            color = RaqeemColors.EmeraldGreen,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.6f)
-                        .height(14.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(shimmerBrush)
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.35f)
-                        .height(12.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .fillMaxWidth(0.75f)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
                         .background(shimmerBrush)
                 )
             }

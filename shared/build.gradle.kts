@@ -43,6 +43,7 @@ kotlin {
         androidMain.dependencies {
             implementation(files("libs/sherpa-onnx-2.0.3.aar"))
             implementation(libs.compose.uiToolingPreview)
+            implementation(libs.compose.uiTooling)
             implementation(libs.androidx.activity.compose)
             implementation(libs.sqldelight.android.driver)
             implementation(libs.sqlcipher.android)

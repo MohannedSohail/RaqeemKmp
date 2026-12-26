@@ -67,6 +67,7 @@ import org.mohtech.app.data.accounting.ReceivablesLedger
 import org.mohtech.app.data.accounting.SplitCalculator
 import org.mohtech.app.data.model.ExpenseBatch
 import org.mohtech.app.data.model.ExpenseCategory
+import org.mohtech.app.data.model.ExpenseItem
 import org.mohtech.app.data.model.Payer
 import org.mohtech.app.feature.receipts.PlatformReceiptPicker
 import org.mohtech.app.feature.receipts.PlatformReceiptStorage
@@ -88,7 +89,11 @@ fun ExpenseReviewSheet(
     onConfirm: (ExpenseBatch) -> Unit,
     onDismiss: () -> Unit,
     onRawTextChange: (String) -> Unit = {},
-    onReparseText: ((String) -> Unit)? = null
+    onReparseText: ((String) -> Unit)? = null,
+    hasVoiceAudio: Boolean = false,
+    isPlayingVoiceAudio: Boolean = false,
+    onToggleVoicePlayback: () -> Unit = {},
+    knownContactNames: List<String> = emptyList()
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptics = LocalRaqeemHaptics.current
@@ -346,19 +351,59 @@ fun ExpenseReviewSheet(
                         }
 
                         if (!isEditingRawText) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .sizeIn(minHeight = 48.dp)
-                                    .clickable { isEditingRawText = true }
-                                    .padding(vertical = 4.dp),
-                                contentAlignment = Alignment.CenterStart
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = if (rawSpokenText.isNotBlank()) "« $rawSpokenText »" else "لا يوجد نص — اضغط تعديل للكتابة",
-                                    color = if (rawSpokenText.isNotBlank()) RaqeemColors.TextPrimary else RaqeemColors.TextTertiary,
-                                    fontSize = 13.sp
-                                )
+                                if (hasVoiceAudio) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier
+                                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(
+                                                if (isPlayingVoiceAudio) {
+                                                    RaqeemColors.EmeraldGreen.copy(alpha = 0.16f)
+                                                } else {
+                                                    RaqeemColors.ElectricCyan.copy(alpha = 0.12f)
+                                                }
+                                            )
+                                            .border(
+                                                1.dp,
+                                                if (isPlayingVoiceAudio) RaqeemColors.EmeraldGreen else RaqeemColors.ElectricCyan,
+                                                RoundedCornerShape(10.dp)
+                                            )
+                                            .clickable {
+                                                haptics.trigger(HapticFeedbackType.LightTick)
+                                                onToggleVoicePlayback()
+                                            }
+                                            .padding(horizontal = 10.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isPlayingVoiceAudio) "⏸ إيقاف" else "▶ استماع",
+                                            color = if (isPlayingVoiceAudio) RaqeemColors.EmeraldGreen else RaqeemColors.ElectricCyan,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .sizeIn(minHeight = 48.dp)
+                                        .clickable { isEditingRawText = true }
+                                        .padding(vertical = 4.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Text(
+                                        text = if (rawSpokenText.isNotBlank()) "« $rawSpokenText »" else "لا يوجد نص — اضغط تعديل للكتابة",
+                                        color = if (rawSpokenText.isNotBlank()) RaqeemColors.TextPrimary else RaqeemColors.TextTertiary,
+                                        fontSize = 13.sp
+                                    )
+                                }
                             }
                         } else {
                             OutlinedTextField(
@@ -378,6 +423,73 @@ fun ExpenseReviewSheet(
                                     unfocusedTextColor = RaqeemColors.TextPrimary
                                 )
                             )
+                        }
+
+                        if (!isEditingSaved && rawSpokenText.isNotBlank()) {
+                            val quickCorrections = remember(rawSpokenText, knownContactNames) {
+                                buildQuickCorrectionSuggestions(rawSpokenText, knownContactNames)
+                            }
+                            if (quickCorrections.isNotEmpty()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = "تصحيحات سريعة:",
+                                        color = RaqeemColors.TextTertiary,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        items(quickCorrections, key = { it.id }) { suggestion ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .sizeIn(minHeight = 48.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(RaqeemColors.SurfaceCard)
+                                                    .border(
+                                                        1.dp,
+                                                        if (suggestion.isContact) RaqeemColors.EmeraldGreen.copy(alpha = 0.45f)
+                                                        else RaqeemColors.ElectricCyan.copy(alpha = 0.45f),
+                                                        RoundedCornerShape(10.dp)
+                                                    )
+                                                    .clickable {
+                                                        haptics.trigger(HapticFeedbackType.LightTick)
+                                                        val updated = suggestion.updatedText
+                                                        rawSpokenText = updated
+                                                        onRawTextChange(updated)
+                                                        val externalReparse = onReparseText
+                                                        if (externalReparse != null) {
+                                                            externalReparse(updated)
+                                                        } else {
+                                                            val parser = LocalDialectExpenseParser()
+                                                            val currency = drafts.firstOrNull()?.currency ?: "₪"
+                                                            val normalized = TranscriptNormalizer.normalize(updated)
+                                                            val reBatch = parser.parseSpokenText(normalized.normalizedText, currency)
+                                                            drafts.clear()
+                                                            reBatch.items.forEach { item ->
+                                                                drafts.add(
+                                                                    item.copy(
+                                                                        rawSpokenText = updated,
+                                                                        receiptPhotoPath = billReceiptPath
+                                                                    ).toExpenseItemDraft()
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = suggestion.label,
+                                                    color = if (suggestion.isContact) RaqeemColors.EmeraldGreen else RaqeemColors.ElectricCyan,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1182,4 +1294,176 @@ private fun ReviewItemCard(
             }
         }
     }
+}
+
+private data class QuickCorrectionChip(
+    val id: String,
+    val label: String,
+    val updatedText: String,
+    val isContact: Boolean
+)
+
+private val MISHEARD_NUMBER_PAIRS = listOf(
+    "خمسة" to "خمسين",
+    "عشرة" to "عشرين",
+    "ثلاثة" to "ثلاثين",
+    "أربعة" to "أربعين",
+    "ستة" to "ستين",
+    "سبعة" to "سبعين",
+    "تسعة" to "تسعين",
+    "مية" to "ميتين",
+    "5" to "50",
+    "10" to "20",
+    "15" to "50"
+)
+
+fun extractKnownContactNames(expenses: List<ExpenseItem>): List<String> {
+    if (expenses.isEmpty()) return emptyList()
+    val counts = LinkedHashMap<String, Int>()
+    fun recordName(payer: Payer) {
+        if (!payer.isCurrentUser) {
+            val name = payer.name.trim()
+            if (name.isNotEmpty() && name != "أنا") {
+                counts[name] = (counts[name] ?: 0) + 1
+            }
+        }
+    }
+    for (expense in expenses) {
+        recordName(expense.payer)
+        expense.split?.let { split ->
+            recordName(split.payer)
+            split.participants.forEach(::recordName)
+            split.allocations.forEach { recordName(it.party) }
+        }
+    }
+    return counts.entries
+        .sortedByDescending { it.value }
+        .map { it.key }
+        .take(12)
+}
+
+private fun buildQuickCorrectionSuggestions(
+    rawText: String,
+    knownContacts: List<String>
+): List<QuickCorrectionChip> {
+    val trimmed = rawText.trim()
+    if (trimmed.isEmpty()) return emptyList()
+
+    val tokens = trimmed.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val suggestions = mutableListOf<QuickCorrectionChip>()
+    val seenIds = mutableSetOf<String>()
+
+    // 1. Likely misheard number swaps (e.g. خمسة <-> خمسين)
+    for ((first, second) in MISHEARD_NUMBER_PAIRS) {
+        if (tokens.any { it == first }) {
+            val replaced = replaceExactToken(tokens, first, second)
+            val id = "num_${first}_$second"
+            if (seenIds.add(id)) {
+                suggestions.add(
+                    QuickCorrectionChip(
+                        id = id,
+                        label = "$first ← $second",
+                        updatedText = replaced,
+                        isContact = false
+                    )
+                )
+            }
+        } else if (tokens.any { it == second }) {
+            val replaced = replaceExactToken(tokens, second, first)
+            val id = "num_${second}_$first"
+            if (seenIds.add(id)) {
+                suggestions.add(
+                    QuickCorrectionChip(
+                        id = id,
+                        label = "$second ← $first",
+                        updatedText = replaced,
+                        isContact = false
+                    )
+                )
+            }
+        }
+    }
+
+    // 2. Closest known contact names from ReceivablesLedger / recent expenses
+    if (knownContacts.isNotEmpty()) {
+        val normalizedTokens = tokens.map { normalizeArabicForMatch(it) }
+        for (contact in knownContacts) {
+            val normalizedContact = normalizeArabicForMatch(contact)
+            if (normalizedContact.length < 2) continue
+            if (normalizedTokens.any { it == normalizedContact }) continue
+
+            var matchedToken: String? = null
+            var bestDist = Int.MAX_VALUE
+            for (i in tokens.indices) {
+                val nt = normalizedTokens[i]
+                if (nt.length < 2) continue
+                val dist = levenshteinDistance(nt, normalizedContact)
+                val maxAllowed = if (normalizedContact.length >= 4) 2 else 1
+                if (dist in 1..maxAllowed && dist < bestDist) {
+                    bestDist = dist
+                    matchedToken = tokens[i]
+                }
+            }
+            if (matchedToken != null) {
+                val replaced = replaceExactToken(tokens, matchedToken, contact)
+                val id = "contact_fix_$contact"
+                if (seenIds.add(id)) {
+                    suggestions.add(
+                        QuickCorrectionChip(
+                            id = id,
+                            label = "$matchedToken ← $contact",
+                            updatedText = replaced,
+                            isContact = true
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    return suggestions.take(6)
+}
+
+private fun replaceExactToken(tokens: List<String>, target: String, replacement: String): String {
+    var replacedOnce = false
+    return tokens.joinToString(" ") { token ->
+        if (!replacedOnce && token == target) {
+            replacedOnce = true
+            replacement
+        } else {
+            token
+        }
+    }
+}
+
+private fun normalizeArabicForMatch(input: String): String {
+    return input.trim()
+        .replace('أ', 'ا')
+        .replace('إ', 'ا')
+        .replace('آ', 'ا')
+        .replace('ة', 'ه')
+        .replace('ى', 'ي')
+}
+
+private fun levenshteinDistance(a: String, b: String): Int {
+    if (a == b) return 0
+    if (a.isEmpty()) return b.length
+    if (b.isEmpty()) return a.length
+    var prev = IntArray(b.length + 1) { it }
+    var curr = IntArray(b.length + 1)
+    for (i in 1..a.length) {
+        curr[0] = i
+        for (j in 1..b.length) {
+            val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+            curr[j] = minOf(
+                curr[j - 1] + 1,
+                prev[j] + 1,
+                prev[j - 1] + cost
+            )
+        }
+        val tmp = prev
+        prev = curr
+        curr = tmp
+    }
+    return prev[b.length]
 }

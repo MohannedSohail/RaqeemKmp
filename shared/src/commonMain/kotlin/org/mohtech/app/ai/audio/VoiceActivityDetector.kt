@@ -39,21 +39,25 @@ class VoiceActivityDetector(
     private val maxSilenceFrames: Int = (maxInternalSilenceMs + frameDurationMs - 1) / frameDurationMs // 40 frames
     private val targetSilenceFrames: Int = (compressedSilenceMs + frameDurationMs - 1) / frameDurationMs // 20 frames
 
-    /**
-     * Processes raw 16kHz linear PCM audio and returns trimmed audio or [VadResult.NoSpeech].
-     * Guarantees output PCM size <= input PCM size.
-     */
-    fun process(pcm: ShortArray): VadResult {
+    private data class FrameAnalysis(
+        val totalFrames: Int,
+        val frameEnergies: FloatArray,
+        val isSpeech: BooleanArray,
+        val totalSpeechFrames: Int,
+        val firstKept: Int,
+        val lastKept: Int
+    )
+
+    private fun analyzeFrames(pcm: ShortArray): FrameAnalysis? {
         if (pcm.isEmpty() || pcm.size < frameSizeSamples) {
-            return VadResult.NoSpeech
+            return null
         }
 
         val totalFrames = pcm.size / frameSizeSamples
         val frameEnergies = FloatArray(totalFrames)
+        val frameZcr = FloatArray(totalFrames)
 
-        // 1. Calculate RMS energy for each frame
-        var minEnergy = Float.MAX_VALUE
-        var avgEnergy = 0.0f
+        // 1. Calculate RMS energy and Zero-Crossing Rate (ZCR) for each frame
         for (f in 0 until totalFrames) {
             val offset = f * frameSizeSamples
             var sumOfSquares = 0.0
@@ -61,33 +65,44 @@ class VoiceActivityDetector(
                 val s = pcm[offset + i].toDouble() / 32768.0
                 sumOfSquares += s * s
             }
-            val rms = sqrt(sumOfSquares / frameSizeSamples).toFloat()
-            frameEnergies[f] = rms
-            if (rms < minEnergy) minEnergy = rms
-            avgEnergy += rms
+            frameEnergies[f] = sqrt(sumOfSquares / frameSizeSamples).toFloat()
+            frameZcr[f] = AudioProcessor.calculateZeroCrossingRate(pcm, offset, frameSizeSamples)
         }
-        avgEnergy /= totalFrames
 
-        // 2. Adaptive threshold: adaptive noise floor + margin
-        // Clamp noise floor to avoid loud continuous speech being mistaken for high noise floor
-        val noiseFloor = minOf(maxOf(minEnergy, 0.005f), 0.040f)
-        val speechThreshold = maxOf(minOf(noiseFloor * 2.0f, 0.060f), 0.010f)
+        // 2. Adaptive Percentile Noise Floor (10th percentile) to resist street/supermarket noise
+        // without mistaking continuous quiet speech for the noise floor
+        val sortedEnergies = frameEnergies.copyOf().apply { sort() }
+        val p10Index = ((totalFrames - 1) * 0.10f).toInt().coerceIn(0, totalFrames - 1)
+        val noiseFloor = sortedEnergies[p10Index].coerceIn(0.005f, 0.035f)
+        val speechThreshold = maxOf(minOf(noiseFloor * 2.0f, 0.060f), 0.012f)
 
+        // 3. Classify speech using energy + ZCR/speech-energy ratio gate
         val isSpeech = BooleanArray(totalFrames) { f ->
-            frameEnergies[f] >= speechThreshold
+            val energy = frameEnergies[f]
+            val zcr = frameZcr[f]
+            if (energy < speechThreshold) {
+                false
+            } else {
+                val energyRatio = energy / speechThreshold
+                // High-ZCR hiss (> 0.48) or borderline low-energy non-voiced noise is rejected
+                when {
+                    energyRatio >= 3.0f -> zcr <= 0.55f
+                    energyRatio >= 1.5f -> zcr in 0.005f..0.45f
+                    else -> zcr in 0.01f..0.40f
+                }
+            }
         }
 
-        // Count total speech frames
         var totalSpeechFrames = 0
         for (s in isSpeech) {
             if (s) totalSpeechFrames++
         }
 
         if (totalSpeechFrames < minSpeechFrames) {
-            return VadResult.NoSpeech
+            return null
         }
 
-        // 3. Mark frames with hangover and pre-speech padding
+        // 4. Mark frames with hangover and pre-speech padding
         val keepFrame = BooleanArray(totalFrames)
         for (f in 0 until totalFrames) {
             if (isSpeech[f]) {
@@ -99,7 +114,6 @@ class VoiceActivityDetector(
             }
         }
 
-        // Find first and last kept frame (trimming start and end silence)
         var firstKept = -1
         var lastKept = -1
         for (f in 0 until totalFrames) {
@@ -110,20 +124,36 @@ class VoiceActivityDetector(
         }
 
         if (firstKept == -1 || lastKept == -1 || (lastKept - firstKept + 1) < minSpeechFrames) {
-            return VadResult.NoSpeech
+            return null
         }
 
-        // 4. Compress long interior silence down to targetSilenceFrames
+        return FrameAnalysis(
+            totalFrames = totalFrames,
+            frameEnergies = frameEnergies,
+            isSpeech = isSpeech,
+            totalSpeechFrames = totalSpeechFrames,
+            firstKept = firstKept,
+            lastKept = lastKept
+        )
+    }
+
+    /**
+     * Processes raw 16kHz linear PCM audio and returns trimmed audio or [VadResult.NoSpeech].
+     * Guarantees output PCM size <= input PCM size.
+     */
+    fun process(pcm: ShortArray): VadResult {
+        val analysis = analyzeFrames(pcm) ?: return VadResult.NoSpeech
+
+        // Compress long interior silence down to targetSilenceFrames
         val outputFrames = mutableListOf<Int>()
         var currentSilenceStreak = 0
-        for (f in firstKept..lastKept) {
-            val speech = isSpeech[f]
+        for (f in analysis.firstKept..analysis.lastKept) {
+            val speech = analysis.isSpeech[f]
             if (!speech) {
                 currentSilenceStreak++
                 if (currentSilenceStreak <= targetSilenceFrames) {
                     outputFrames.add(f)
                 }
-                // If silence exceeds targetSilenceFrames, drop subsequent frames to compress long pause
             } else {
                 currentSilenceStreak = 0
                 outputFrames.add(f)
@@ -134,7 +164,6 @@ class VoiceActivityDetector(
             return VadResult.NoSpeech
         }
 
-        // Construct cleaned ShortArray
         val resultPcm = ShortArray(outputFrames.size * frameSizeSamples)
         for (i in outputFrames.indices) {
             val frameIndex = outputFrames[i]
@@ -148,8 +177,126 @@ class VoiceActivityDetector(
             )
         }
 
-        val speechDurationMs = (totalSpeechFrames.toLong() * frameDurationMs)
+        val speechDurationMs = (analysis.totalSpeechFrames.toLong() * frameDurationMs)
         return VadResult.Speech(resultPcm, speechDurationMs)
+    }
+
+    /**
+     * Splits long speech audio at natural silence boundaries into chunks of at most [maxChunkSamples]
+     * (default 400,000 samples = 25s @ 16kHz). Returns an empty list when no speech is detected.
+     */
+    fun chunkBySilence(
+        pcm: ShortArray,
+        maxChunkSamples: Int = AudioProcessor.SAMPLES_PER_25S_CHUNK
+    ): List<ShortArray> {
+        require(maxChunkSamples > 0) { "maxChunkSamples must be positive: $maxChunkSamples" }
+        val analysis = analyzeFrames(pcm) ?: return emptyList()
+
+        val maxChunkFrames = maxChunkSamples / frameSizeSamples
+        if (maxChunkFrames <= 0) {
+            val trimmed = pcm.copyOfRange(
+                analysis.firstKept * frameSizeSamples,
+                minOf((analysis.lastKept + 1) * frameSizeSamples, pcm.size)
+            )
+            return AudioProcessor.chunkAudio(trimmed, maxChunkSamples)
+        }
+
+        val chunks = mutableListOf<ShortArray>()
+        var currentFrame = analysis.firstKept
+
+        while (currentFrame <= analysis.lastKept) {
+            val remainingFrames = analysis.lastKept - currentFrame + 1
+            if (remainingFrames <= maxChunkFrames) {
+                val hasSpeech = (currentFrame..analysis.lastKept).any { analysis.isSpeech[it] }
+                if (hasSpeech) {
+                    val startSample = currentFrame * frameSizeSamples
+                    val endSample = minOf((analysis.lastKept + 1) * frameSizeSamples, pcm.size)
+                    if (endSample > startSample) {
+                        chunks.add(pcm.copyOfRange(startSample, endSample))
+                    }
+                }
+                break
+            }
+
+            val windowEnd = currentFrame + maxChunkFrames - 1
+            val splitFrame = findBestSilenceSplitFrame(
+                analysis = analysis,
+                startFrame = currentFrame,
+                windowEnd = windowEnd
+            )
+
+            val hasSpeech = (currentFrame..splitFrame).any { analysis.isSpeech[it] }
+            if (hasSpeech) {
+                val startSample = currentFrame * frameSizeSamples
+                val endSample = minOf((splitFrame + 1) * frameSizeSamples, pcm.size)
+                if (endSample > startSample) {
+                    chunks.add(pcm.copyOfRange(startSample, endSample))
+                }
+            }
+            currentFrame = splitFrame + 1
+        }
+
+        return chunks
+    }
+
+    private fun findBestSilenceSplitFrame(
+        analysis: FrameAnalysis,
+        startFrame: Int,
+        windowEnd: Int
+    ): Int {
+        // Prefer the latest silence run in the upper 75% of the window; fall back to any silence in (startFrame..windowEnd]
+        val preferredStart = minOf(windowEnd, startFrame + maxOf(1, (windowEnd - startFrame) / 4))
+        var runStart = -1
+        var runEnd = -1
+
+        var f = windowEnd
+        while (f >= preferredStart) {
+            if (!analysis.isSpeech[f]) {
+                if (runEnd == -1) runEnd = f
+                runStart = f
+            } else if (runEnd != -1) {
+                break
+            }
+            f--
+        }
+
+        if (runEnd == -1) {
+            f = preferredStart - 1
+            while (f > startFrame) {
+                if (!analysis.isSpeech[f]) {
+                    if (runEnd == -1) runEnd = f
+                    runStart = f
+                } else if (runEnd != -1) {
+                    break
+                }
+                f--
+            }
+        }
+
+        if (runStart != -1 && runEnd != -1) {
+            // Pick the lowest-energy frame near the middle of the silence run so chunk ends cleanly in silence
+            var bestFrame = (runStart + runEnd) / 2
+            var minEnergy = analysis.frameEnergies[bestFrame]
+            for (k in runStart..runEnd) {
+                if (analysis.frameEnergies[k] < minEnergy) {
+                    minEnergy = analysis.frameEnergies[k]
+                    bestFrame = k
+                }
+            }
+            return bestFrame
+        }
+
+        // Continuous speech fallback: pick quietest frame in the last 20% of the window
+        val fallbackStart = minOf(windowEnd, startFrame + ((windowEnd - startFrame) * 4) / 5)
+        var quietestFrame = windowEnd
+        var minEnergy = analysis.frameEnergies[windowEnd]
+        for (k in fallbackStart..windowEnd) {
+            if (analysis.frameEnergies[k] < minEnergy) {
+                minEnergy = analysis.frameEnergies[k]
+                quietestFrame = k
+            }
+        }
+        return quietestFrame
     }
 }
 

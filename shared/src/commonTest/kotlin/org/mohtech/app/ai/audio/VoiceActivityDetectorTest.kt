@@ -112,5 +112,56 @@ class VoiceActivityDetectorTest {
             }
         }
     }
+
+    @Test
+    fun testLongNoisyAudioWithPausesChunksAtSilenceIntoChunksUnder25Seconds() {
+        val maxChunkSamples = 400_000 // 25s @ 16kHz
+        // >45s total (51.5s = 824,000 samples) with ambient noise and 1.5s pauses between speech segments
+        val noisySpeech1 = generateSineWave(durationMs = 15_000, amplitude = 12_000)
+        val pause1 = generateSilence(durationMs = 1_500, noiseAmplitude = 180)
+        val noisySpeech2 = generateSineWave(durationMs = 15_000, amplitude = 12_000)
+        val pause2 = generateSilence(durationMs = 1_500, noiseAmplitude = 180)
+        val noisySpeech3 = generateSineWave(durationMs = 17_000, amplitude = 12_000)
+        val trailingNoise = generateSilence(durationMs = 1_500, noiseAmplitude = 180)
+
+        val longNoisyAudio = concatAudio(
+            pause1,
+            noisySpeech1,
+            pause1,
+            noisySpeech2,
+            pause2,
+            noisySpeech3,
+            trailingNoise
+        )
+        assertTrue(longNoisyAudio.size > 45 * 16_000, "Input must exceed 45 seconds")
+
+        val chunks = vad.chunkBySilence(longNoisyAudio, maxChunkSamples = maxChunkSamples)
+
+        assertTrue(chunks.size >= 2, "Expected >45s audio to split into at least 2 silence-aligned chunks, got ${chunks.size}")
+        for ((index, chunk) in chunks.withIndex()) {
+            assertTrue(chunk.isNotEmpty(), "Chunk $index must not be empty")
+            assertTrue(
+                chunk.size <= maxChunkSamples,
+                "Chunk $index length (${chunk.size}) must be <= $maxChunkSamples (25s @ 16kHz)"
+            )
+        }
+
+        // Verify silence-aligned split: boundary samples at end/start of adjacent chunks should be low-energy silence
+        for (i in 0 until chunks.size - 1) {
+            val tailWindow = chunks[i].takeLast(400) // last 25ms frame
+            val tailPeak = tailWindow.maxOf { kotlin.math.abs(it.toInt()) }
+            assertTrue(
+                tailPeak < 2000,
+                "Chunk $i split boundary should align with silence/low-energy pause, got tailPeak=$tailPeak"
+            )
+        }
+    }
+
+    @Test
+    fun testChunkBySilenceReturnsEmptyForPureNoisySilence() {
+        val noisySilence = generateSilence(durationMs = 46_000, noiseAmplitude = 120)
+        val chunks = vad.chunkBySilence(noisySilence, maxChunkSamples = 400_000)
+        assertTrue(chunks.isEmpty(), "Pure noisy silence must produce no speech chunks")
+    }
 }
 

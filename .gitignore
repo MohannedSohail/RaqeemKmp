@@ -27,4 +27,26 @@ node_modules/
 *.onnx
 models/
 
+# Keystores & Signing Config
+*.jks
+*.keystore
+key.properties
 
+# Large Marketing Media & Test Audio/Video Recordings
+*.mp4
+*.wav
+*.webm
+
+
+docs/marketing/app_icon_512.jpg
+docs/marketing/feature_graphic_1024x500.jpg
+docs/marketing/screenshot_01_voice_v2.jpg
+docs/marketing/screenshot_01_voice.jpg
+docs/marketing/screenshot_02_radar.jpg
+docs/marketing/screenshot_02_reports_export_v2.jpg
+docs/marketing/screenshot_03_split_history_v2.jpg
+docs/marketing/screenshot_03_split.jpg
+docs/marketing/screenshot_04_budget_radar_v2.jpg
+docs/marketing/screenshot_04_privacy.jpg
+docs/marketing/screenshot_05_offline_privacy_v2.jpg
+docs/marketing/screenshot_05_sms.jpg

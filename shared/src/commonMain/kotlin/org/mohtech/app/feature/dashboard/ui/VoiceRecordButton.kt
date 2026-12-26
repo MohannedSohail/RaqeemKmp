@@ -1,8 +1,11 @@
 package org.mohtech.app.feature.dashboard.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -93,6 +96,18 @@ fun VoiceRecordButton(
         label = "micDampedAmplitude"
     )
 
+    val buttonColorState = animateColorAsState(
+        targetValue = if (isRecording) RaqeemColors.CoralRose else RaqeemColors.EmeraldGreen,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "micButtonColor"
+    )
+
+    val glyphTintState = animateColorAsState(
+        targetValue = if (isRecording) RaqeemColors.TextPrimary else RaqeemColors.BackgroundSlate,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "micGlyphTint"
+    )
+
     val a11yDescription = if (isRecording) "إيقاف التسجيل الصوتي" else "بدء التسجيل الصوتي"
 
     Box(
@@ -102,6 +117,7 @@ fun VoiceRecordButton(
                 // DRAW PHASE: read damped amplitude & scale strictly here to eliminate per-frame recompositions
                 val amp = dampedAmplitudeState.value
                 val currentScale = scaleState.value
+                val ringColor = buttonColorState.value
                 val centerOffset = Offset(size.width / 2f, size.height / 2f)
                 val baseRadius = 32.dp.toPx() * currentScale
 
@@ -109,7 +125,7 @@ fun VoiceRecordButton(
                     // Outer quiet wave ring 1
                     val ring1Radius = baseRadius + (14.dp.toPx() * amp)
                     drawCircle(
-                        color = RaqeemColors.EmeraldGreen.copy(alpha = 0.12f + (amp * 0.18f)),
+                        color = ringColor.copy(alpha = 0.14f + (amp * 0.20f)),
                         radius = ring1Radius,
                         center = centerOffset
                     )
@@ -117,7 +133,7 @@ fun VoiceRecordButton(
                     // Outer hairline acoustic ring 2
                     val ring2Radius = baseRadius + (8.dp.toPx() * amp)
                     drawCircle(
-                        color = RaqeemColors.EmeraldGreen.copy(alpha = 0.25f + (amp * 0.35f)),
+                        color = ringColor.copy(alpha = 0.30f + (amp * 0.35f)),
                         radius = ring2Radius,
                         center = centerOffset,
                         style = Stroke(width = 1.dp.toPx())
@@ -136,7 +152,7 @@ fun VoiceRecordButton(
                     scaleY = s
                 }
                 .clip(CircleShape)
-                .background(RaqeemColors.EmeraldGreen)
+                .background(buttonColorState.value)
                 .border(
                     1.dp,
                     RaqeemColors.HairlineBorder,
@@ -158,7 +174,7 @@ fun VoiceRecordButton(
             contentAlignment = Alignment.Center
         ) {
             MicGlyph(
-                tint = RaqeemColors.BackgroundSlate,
+                tint = glyphTintState.value,
                 isRecording = isRecording
             )
         }

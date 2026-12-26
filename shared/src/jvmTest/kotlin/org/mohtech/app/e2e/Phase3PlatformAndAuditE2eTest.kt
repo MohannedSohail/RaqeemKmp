@@ -30,7 +30,6 @@ import org.mohtech.app.data.storage.AppPreferences
 import org.mohtech.app.data.storage.JvmPlatformExpenseStorage
 import org.mohtech.app.feature.dashboard.ExpenseIntent
 import org.mohtech.app.feature.dashboard.ExpenseViewModel
-import org.mohtech.app.feature.dashboard.FakeVoiceEngine
 import org.mohtech.app.feature.dashboard.ui.mapDragXToDayIndex
 import org.mohtech.app.feature.dashboard.ui.shouldShowRawTextSection
 import org.mohtech.app.feature.receipts.PlatformReceiptStorage
@@ -346,7 +345,7 @@ class Phase3PlatformAndAuditE2eTest {
         val diskStorage = JvmPlatformExpenseStorage()
         val prefs = JvmE2ePreferences()
         val repo = LocalExpenseRepository(diskStorage, prefs)
-        val vm = ExpenseViewModel(repo, prefs, LocalDialectExpenseParser(), FakeVoiceEngine())
+        val vm = ExpenseViewModel(repo, prefs, LocalDialectExpenseParser())
         advanceUntilIdle()
 
         val now = Clock.System.now().toEpochMilliseconds()
@@ -381,12 +380,18 @@ class Phase3PlatformAndAuditE2eTest {
         val receiptFiles = tempReceiptSandbox.listFiles().orEmpty()
         assertEquals(1, receiptFiles.size, "Exactly 1 physical receipt file must exist on disk")
 
-        val expensesJson = File(tempHome, ".raqeem/expenses.json").readText()
-        assertFalse(expensesJson.contains("data:image"))
-        assertFalse(expensesJson.contains("iVBORw0KGgo")) // no PNG Base64
-        assertFalse(expensesJson.contains("/9j/4AAQ")) // no JPEG Base64
-        assertEquals(4, diskStorage.getAllExpenses().size)
-        assertTrue(diskStorage.getAllExpenses().all { it.receiptPhotoPath == storedUri })
+        val raqeemDir = File(tempHome, ".raqeem")
+        assertTrue(File(raqeemDir, "raqeem.db").exists(), "SQLDelight raqeem.db must exist on disk")
+        assertFalse(File(raqeemDir, "expenses.json").exists(), "Legacy unencrypted expenses.json must not be written")
+
+        val persisted = diskStorage.getAllExpenses()
+        assertEquals(4, persisted.size)
+        assertTrue(persisted.all { it.receiptPhotoPath == storedUri })
+
+        val exportedJson = repo.exportJson(persisted)
+        assertFalse(exportedJson.contains("data:image"))
+        assertFalse(exportedJson.contains("iVBORw0KGgo")) // no PNG Base64
+        assertFalse(exportedJson.contains("/9j/4AAQ")) // no JPEG Base64
     }
 
     @Test
@@ -1014,7 +1019,7 @@ class Phase3PlatformAndAuditE2eTest {
         val diskStorage = JvmPlatformExpenseStorage()
         val prefs = JvmE2ePreferences()
         val repo = LocalExpenseRepository(diskStorage, prefs)
-        val vm = ExpenseViewModel(repo, prefs, LocalDialectExpenseParser(), FakeVoiceEngine())
+        val vm = ExpenseViewModel(repo, prefs, LocalDialectExpenseParser())
         advanceUntilIdle()
 
         val now = Clock.System.now().toEpochMilliseconds()
@@ -1048,7 +1053,11 @@ class Phase3PlatformAndAuditE2eTest {
         assertTrue(stored.all { it.receiptPhotoPath == uri })
         assertEquals(1, tempReceiptSandbox.listFiles().orEmpty().size)
 
-        val jsonText = File(tempHome, ".raqeem/expenses.json").readText()
+        val raqeemDir = File(tempHome, ".raqeem")
+        assertTrue(File(raqeemDir, "raqeem.db").exists(), "SQLDelight raqeem.db must exist on disk")
+        assertFalse(File(raqeemDir, "expenses.json").exists(), "Legacy unencrypted expenses.json must not be written")
+
+        val jsonText = repo.exportJson(stored)
         assertTrue(jsonText.length < 4096)
         assertFalse(jsonText.contains("data:image"))
     }
@@ -1111,7 +1120,7 @@ class Phase3PlatformAndAuditE2eTest {
         val diskStorage = JvmPlatformExpenseStorage()
         val prefs = JvmE2ePreferences()
         val repo = LocalExpenseRepository(diskStorage, prefs)
-        val vm = ExpenseViewModel(repo, prefs, LocalDialectExpenseParser(), FakeVoiceEngine())
+        val vm = ExpenseViewModel(repo, prefs, LocalDialectExpenseParser())
         advanceUntilIdle()
 
         val now = Clock.System.now().toEpochMilliseconds()
@@ -1180,7 +1189,7 @@ class Phase3PlatformAndAuditE2eTest {
         val diskStorage = JvmPlatformExpenseStorage()
         val prefs = JvmE2ePreferences()
         val repo = LocalExpenseRepository(diskStorage, prefs)
-        val vm = ExpenseViewModel(repo, prefs, LocalDialectExpenseParser(), FakeVoiceEngine())
+        val vm = ExpenseViewModel(repo, prefs, LocalDialectExpenseParser())
         advanceUntilIdle()
 
         // 1. Parse Levantine multi-party allocation utterance
@@ -1372,7 +1381,7 @@ class Phase3PlatformAndAuditE2eTest {
         val diskStorage = JvmPlatformExpenseStorage()
         val prefs = JvmE2ePreferences()
         val repo = LocalExpenseRepository(diskStorage, prefs)
-        val vm = ExpenseViewModel(repo, prefs, LocalDialectExpenseParser(), FakeVoiceEngine())
+        val vm = ExpenseViewModel(repo, prefs, LocalDialectExpenseParser())
         advanceUntilIdle()
 
         val initialAll = repo.getAllExpenses()
@@ -1478,7 +1487,7 @@ class Phase3PlatformAndAuditE2eTest {
         val storage1 = JvmPlatformExpenseStorage()
         val prefs1 = JvmE2ePreferences()
         val repo1 = LocalExpenseRepository(storage1, prefs1)
-        val vm1 = ExpenseViewModel(repo1, prefs1, LocalDialectExpenseParser(), FakeVoiceEngine())
+        val vm1 = ExpenseViewModel(repo1, prefs1, LocalDialectExpenseParser())
         advanceUntilIdle()
 
         val now = Clock.System.now().toEpochMilliseconds()
@@ -1515,7 +1524,7 @@ class Phase3PlatformAndAuditE2eTest {
         val storage2 = JvmPlatformExpenseStorage()
         val prefs2 = JvmE2ePreferences()
         val repo2 = LocalExpenseRepository(storage2, prefs2)
-        val vm2 = ExpenseViewModel(repo2, prefs2, LocalDialectExpenseParser(), FakeVoiceEngine())
+        val vm2 = ExpenseViewModel(repo2, prefs2, LocalDialectExpenseParser())
         advanceUntilIdle()
 
         assertEquals(1, vm2.uiState.value.recentExpenses.size)

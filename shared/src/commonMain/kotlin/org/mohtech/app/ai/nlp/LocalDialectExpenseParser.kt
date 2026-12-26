@@ -41,8 +41,12 @@ class LocalDialectExpenseParser {
         "ثلاثمية", "ثلاثميت", "تلاتمية", "تلاتميت", "تلاتميه", "أربعمية", "أربعميت", "اربعمية", "اربعميت", "اربعميه",
         "خمسمية", "خمسميت", "خمسميه", "خمسمائة", "خمسمئة", "ستمية", "ستميت", "ستميه",
         "سبعمية", "سبعميت", "سبعميه", "ثمانمية", "ثمانميت", "تمانمية", "تمانميت", "تمانميه", "تسعمية", "تسعميت", "تسعميه",
-        "ألف", "الف", "ألفين", "الفين", "آلاف", "الاف", "تلاف", "تآلاف"
+        "ألف", "الف", "ألفين", "الفين", "آلاف", "الاف", "تلاف", "تآلاف",
+        "بريزة", "بريزه"
     )
+
+    private val singularCurrencyUnits = setOf("دينار", "ليرة", "شيكل", "ريال", "جنيه", "دولار")
+    private val fractionalCurrencyUnits = setOf("بريزة", "بريزه", "نص", "نصف", "ربع")
 
     private val currencyTokens = setOf(
         "شيكل", "شواكل", "شيكلين", "ريال", "ريالات", "ريالين", "جنيه", "جنيهات", "جنيهين", "جنهين",
@@ -118,16 +122,18 @@ class LocalDialectExpenseParser {
             wordsForKeywordCheck.contains("نصيبي") || wordsForKeywordCheck.contains("حصتي")
         val hasRemainderKeyword = normalizedText.contains("الباقي على") || normalizedText.contains("والباقي على") ||
             normalizedText.contains("الباقي ل") || normalizedText.contains("والباقي ل")
-        val hasPartyKeyword = Regex("""(?:^|\s)(?:و)?(?:[0-9]+|[^\s,]+)\s+ل(?!يرة|يرات|يرتين)[^\s,]+""").containsMatchIn(normalizedText)
+        val hasPartyKeyword = Regex("""(?:^|\s)(?:و)?(?:[0-9]+|[^\s,]+)(?:\s+(?:شيكل|شواكل|ريال|جنيه|دينار|دولار|ليرة))?\s+ل(?!يرة|يرات|يرتين)[^\s,]+""").containsMatchIn(normalizedText)
+        val hasAlaPartyKeyword = Regex("""(?:^|\s)(?:و)?(?:[0-9]+|[^\s,]+)(?:\s+(?:شيكل|شواكل|ريال|جنيه|دينار|دولار|ليرة))?\s+على\s+(?!حساب(?:\s|$))[^\s,]+""").containsMatchIn(normalizedText)
 
-        if (!hasMyShareKeyword && !hasRemainderKeyword && !hasPartyKeyword) {
+        if (!hasMyShareKeyword && !hasRemainderKeyword && !hasPartyKeyword && !hasAlaPartyKeyword) {
             return null
         }
 
-        // Try extracting total amount from the first clause or overall text
-        val firstClause = normalizedText.split(
-            Regex("""(?=\b(?:ثلاثين|أربعين|عشرين|خمسين|ستين|سبعين|ثمانين|تسعين|مية|مائة|خمسمية|ألف|نصيبي|حصتي|إلي|لي|[0-9]+\s*(?:إلي|لي|نصيبي|حصتي|للبيت|ل))\b)""")
-        ).firstOrNull() ?: normalizedText
+        // Try extracting total amount from the first clause before allocation markers
+        val splitPointRegex = Regex(
+            """(?=(?:نصيبي|حصتي|إلي|لي|منهم|[0-9]+(?:\.[0-9]+)?\s+(?:إلي|لي|نصيبي|حصتي|على\s+(?!حساب)|ل(?!يرة|يرات|يرتين))|[^\s,]+\s+(?:(?:شيكل|شواكل|ريال|جنيه|دينار|دولار|ليرة)\s+)?(?:إلي|لي|على\s+(?!حساب)|ل(?!يرة|يرات|يرتين)[^\s,]+)))"""
+        )
+        val firstClause = normalizedText.split(splitPointRegex, limit = 2).firstOrNull()?.trim() ?: normalizedText
         var totalAmount = extractAmount(firstClause)
         if (totalAmount <= 0.0) {
             totalAmount = extractAmount(normalizedText)
@@ -155,8 +161,8 @@ class LocalDialectExpenseParser {
             }
         }
 
-        // 2. Explicitly allocated parties: e.g. "أربعين للبيت", "وثلاثين لأخوي", "40 للبيت", "30 لمحمد"
-        val allocRegex = Regex("""(?:^|\s)(?:و)?([0-9]+(?:\.[0-9]+)?|[^\s,]+)\s+ل([^\s,]+)""")
+        // 2. Explicitly allocated parties: e.g. "أربعين للبيت", "30 لمحمد", "عشرين شيكل لمحمد", "عشرين على محمد"
+        val allocRegex = Regex("""(?:^|\s)(?:و)?([0-9]+(?:\.[0-9]+)?|[^\s,]+)(?:\s+(?:شيكل|شواكل|ريال|جنيه|دينار|دولار|ليرة))?\s+ل([^\s,]+)""")
         allocRegex.findAll(normalizedText).forEach { match ->
             val amtToken = match.groupValues[1].trim()
             val rawParty = match.groupValues[2].trim()
@@ -181,6 +187,26 @@ class LocalDialectExpenseParser {
                             )
                         )
                     }
+                }
+            }
+        }
+
+        val alaAllocRegex = Regex("""(?:^|\s)(?:و)?([0-9]+(?:\.[0-9]+)?|[^\s,]+)(?:\s+(?:شيكل|شواكل|ريال|جنيه|دينار|دولار|ليرة))?\s+على\s+([^\s,]+)""")
+        alaAllocRegex.findAll(normalizedText).forEach { match ->
+            val amtToken = match.groupValues[1].trim()
+            val partyName = match.groupValues[2].trim()
+            if (partyName != "حساب" && partyName != "الباقي" && partyName != "حسابي") {
+                val parsedAmt = parseAmountToken(amtToken)
+                if (parsedAmt != null && parsedAmt > 0.0 && allocations.none { it.party.name == partyName }) {
+                    val payer = Payer(id = partyName, name = partyName, isCurrentUser = false)
+                    allocations.add(
+                        Allocation(
+                            id = "alloc_${ts}_${seq}_${partyName}",
+                            party = payer,
+                            amount = parsedAmt,
+                            note = "على $partyName"
+                        )
+                    )
                 }
             }
         }
@@ -275,9 +301,11 @@ class LocalDialectExpenseParser {
 
             if (isAndWord) {
                 val nextToken = tokens[i + 1]
+                val cleanPrev = prevToken.removePrefix("ب").removePrefix("و").trim()
                 val isCompoundNumber = isNumberToken(prevToken) && isNumberToken(nextToken) &&
                     ArabicNumberNormalizer.isValidCompoundJoin(prevToken, nextToken)
-                if (!isCompoundNumber) {
+                val isCompoundFraction = cleanPrev in singularCurrencyUnits && nextToken in fractionalCurrencyUnits
+                if (!isCompoundNumber && !isCompoundFraction) {
                     val remaining = tokens.subList(i + 1, tokens.size).joinToString(" ")
                     if (extractAmount(remaining) > 0.0) {
                         splitIndices.add(i)
@@ -285,9 +313,11 @@ class LocalDialectExpenseParser {
                 }
             } else if (isAndPrefix) {
                 val afterW = token.substring(1)
+                val cleanPrev = prevToken.removePrefix("ب").removePrefix("و").trim()
                 val isCompoundNumber = isNumberToken(prevToken) && isNumberToken(afterW) &&
                     ArabicNumberNormalizer.isValidCompoundJoin(prevToken, afterW)
-                if (!isCompoundNumber) {
+                val isCompoundFraction = cleanPrev in singularCurrencyUnits && afterW in fractionalCurrencyUnits
+                if (!isCompoundNumber && !isCompoundFraction) {
                     val remaining = tokens.subList(i, tokens.size).joinToString(" ").replaceFirst(Regex("^و"), "")
                     if (extractAmount(remaining) > 0.0) {
                         splitIndices.add(i)
@@ -428,6 +458,25 @@ class LocalDialectExpenseParser {
             // Check dual currency forms e.g. "شيكلين", "بشيكلين", "بريالين"
             ArabicNumberNormalizer.parseDualCurrencyAmount(w)?.let { dualAmt ->
                 if (!isFollowedByQuantity) return dualAmt
+            }
+
+            // Check singular currency + fractional coin/unit e.g. "بدينار وبريزة" -> 1.1
+            if (cleanW in singularCurrencyUnits && i + 1 < words.size) {
+                val nextClean = words[i + 1].trim().removePrefix("و")
+                val fractionVal = when (nextClean) {
+                    "بريزة", "بريزه" -> 0.1
+                    "نص", "نصف" -> 0.5
+                    "ربع" -> 0.25
+                    else -> null
+                }
+                if (fractionVal != null) {
+                    return 1.0 + fractionVal
+                }
+            }
+
+            // Check standalone Levantine/Jordanian coin "بريزة" / "ببريزة" (0.10)
+            if ((cleanW == "بريزة" || cleanW == "بريزه") && !isFollowedByQuantity) {
+                return 0.1
             }
 
             // Check if this token starts an Arabic number word sequence

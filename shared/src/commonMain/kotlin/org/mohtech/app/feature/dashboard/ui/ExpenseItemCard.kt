@@ -33,7 +33,6 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -141,11 +140,7 @@ fun ExpenseItemCard(
                 RaqeemIcons.Trash(
                     size = 22.dp,
                     tint = RaqeemColors.CoralRose,
-                    modifier = Modifier.graphicsLayer {
-                        val s = 0.85f + dismissState.progress * 0.25f
-                        scaleX = s
-                        scaleY = s
-                    }
+                    modifier = Modifier.scale(0.85f + progress * 0.25f)
                 )
             }
         },

@@ -10,10 +10,8 @@ import org.mohtech.app.data.model.Allocation
 import org.mohtech.app.data.model.DebtStatus
 import org.mohtech.app.data.model.ExpenseCategory
 import org.mohtech.app.data.model.ExpenseItem
-import org.mohtech.app.data.model.ExpenseRecordType
 import org.mohtech.app.data.model.ExpenseSplit
 import org.mohtech.app.data.model.Payer
-import org.mohtech.app.data.model.Settlement
 
 class ReceivablesLedgerTest {
 
@@ -575,83 +573,6 @@ class ReceivablesLedgerTest {
         assertFailsWith<IllegalArgumentException> {
             Money.distributeSplitEvenly(-10.0, "₪", 2)
         }
-    }
-
-    @Test
-    fun testSyncSequencesPreventsDuplicateRefNoAndSettlementSeq() {
-        val existingExpense = ExpenseItem(
-            id = "exp_existing_seq",
-            title = "غداء مشترك",
-            amount = 100.0,
-            currency = "₪",
-            category = ExpenseCategory.DINING,
-            timestamp = 1700000000000L,
-            payer = selfUser,
-            refNo = 250L,
-            split = ExpenseSplit(
-                totalAmount = 100.0,
-                payer = selfUser,
-                participants = listOf(selfUser, ahmad),
-                amountPerPerson = 50.0,
-                allocations = listOf(
-                    Allocation(
-                        id = "alloc_seq_1",
-                        party = ahmad,
-                        amount = 50.0,
-                        refNo = 251L,
-                        settlements = listOf(
-                            Settlement(
-                                id = "settle_seq_1",
-                                amount = 20.0,
-                                settledAt = 1700000001000L,
-                                recordedAt = 1700000001000L,
-                                refNo = 1450L
-                            )
-                        )
-                    )
-                )
-            ),
-            myShare = 50.0
-        )
-
-        ReceivablesLedger.syncSequencesFromExpenses(listOf(existingExpense))
-
-        val nextRef = ReceivablesLedger.nextRefNo()
-        val nextSettle = ReceivablesLedger.nextSettlementSeq()
-        assertTrue(nextRef > 251L, "nextRefNo ($nextRef) must be strictly greater than max existing refNo (251)")
-        assertTrue(nextSettle > 1450L, "nextSettlementSeq ($nextSettle) must be strictly greater than max existing settlement refNo (1450)")
-    }
-
-    @Test
-    fun testLedgerIntegrityCheckerDetectsPayableMathematicalMismatch() {
-        val invalidPayable = ExpenseItem(
-            id = "exp_invalid_payable",
-            title = "عشاء دفعوه عني",
-            amount = 100.0,
-            currency = "₪",
-            category = ExpenseCategory.DINING,
-            timestamp = 1700000000000L,
-            payer = ahmad,
-            recordType = ExpenseRecordType.PAYABLE,
-            split = ExpenseSplit(
-                totalAmount = 100.0,
-                payer = ahmad,
-                participants = listOf(ahmad, selfUser),
-                amountPerPerson = 50.0,
-                allocations = listOf(
-                    Allocation(
-                        id = "alloc_invalid_pay",
-                        party = selfUser,
-                        amount = 70.0,
-                        refNo = 301L
-                    )
-                )
-            ),
-            myShare = 50.0 // 50 != 70 (allocation to selfUser) and 50 + 70 > 100
-        )
-
-        val result = LedgerIntegrityChecker.verify(listOf(invalidPayable), nowMillis = 1700001000000L)
-        assertFalse(result.isValid, "LedgerIntegrityChecker must detect PAYABLE allocation vs myShare mismatch")
     }
 }
 

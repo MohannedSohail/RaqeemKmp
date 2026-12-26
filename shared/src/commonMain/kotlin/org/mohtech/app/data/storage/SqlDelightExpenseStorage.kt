@@ -141,25 +141,29 @@ class SqlDelightExpenseStorage(
         withStorageLock {
             database.transaction {
                 queries.voidSettlementById(voidedAt = voidedAt, id = settlementId)
-                val targetExpenseId = queries.selectExpenseIdBySettlementId(settlementId).executeAsOneOrNull()
-                    ?: return@transaction
-                val row = queries.selectExpenseById(targetExpenseId).executeAsOneOrNull()
-                    ?: return@transaction
-                val splitRaw = row.split_json ?: return@transaction
-                val decodedSplit = json.decodeFromString<ExpenseSplit>(cipher.decrypt(splitRaw))
-                val updatedAllocations = decodedSplit.allocations.map { alloc ->
-                    alloc.copy(
-                        settlements = alloc.settlements.map { s ->
-                            if (s.id == settlementId) s.copy(voidedAt = voidedAt) else s
+                val allRows = queries.selectAllExpenses().executeAsList()
+                for (row in allRows) {
+                    val splitRaw = row.split_json ?: continue
+                    val decodedSplit = json.decodeFromString<ExpenseSplit>(cipher.decrypt(splitRaw))
+                    val containsTarget = decodedSplit.allocations.any { alloc ->
+                        alloc.settlements.any { it.id == settlementId }
+                    }
+                    if (containsTarget) {
+                        val updatedAllocations = decodedSplit.allocations.map { alloc ->
+                            alloc.copy(
+                                settlements = alloc.settlements.map { s ->
+                                    if (s.id == settlementId) s.copy(voidedAt = voidedAt) else s
+                                }
+                            )
                         }
-                    )
+                        val updatedSplit = decodedSplit.copy(allocations = updatedAllocations)
+                        val encryptedSplit = cipher.encrypt(json.encodeToString(updatedSplit))
+                        queries.updateExpenseSplitJson(
+                            split_json = encryptedSplit,
+                            id = row.id
+                        )
+                    }
                 }
-                val updatedSplit = decodedSplit.copy(allocations = updatedAllocations)
-                val encryptedSplit = cipher.encrypt(json.encodeToString(updatedSplit))
-                queries.updateExpenseSplitJson(
-                    split_json = encryptedSplit,
-                    id = row.id
-                )
             }
         }
     }

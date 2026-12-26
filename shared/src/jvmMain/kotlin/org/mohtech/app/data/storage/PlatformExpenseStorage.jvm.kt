@@ -2,7 +2,6 @@ package org.mohtech.app.data.storage
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import org.mohtech.app.data.model.ExpenseCategory
 import org.mohtech.app.data.model.ExpenseItem
 import org.mohtech.app.db.RaqeemDatabase
@@ -108,5 +107,4 @@ class JvmPlatformExpenseStorage(
     }
 }
 
-actual fun createPlatformExpenseStorage(context: Any?): PlatformExpenseStorage =
-    JvmPlatformExpenseStorage(ioDispatcher = Dispatchers.IO)
+actual fun createPlatformExpenseStorage(context: Any?): PlatformExpenseStorage = JvmPlatformExpenseStorage()

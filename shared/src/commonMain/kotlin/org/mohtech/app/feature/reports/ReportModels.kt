@@ -4,13 +4,8 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import org.mohtech.app.data.accounting.Money
-import org.mohtech.app.data.accounting.ReceivablesLedger
-import org.mohtech.app.data.model.Allocation
-import org.mohtech.app.data.model.DebtStatus
 import org.mohtech.app.data.model.ExpenseCategory
 import org.mohtech.app.data.model.ExpenseItem
-import org.mohtech.app.data.model.ExpenseRecordType
 import org.mohtech.app.data.repository.CalendarWeekUtil
 
 enum class ReportPeriod(val title: String) {
@@ -27,57 +22,6 @@ data class CategorySummary(
     val count: Int
 )
 
-enum class UnifiedDebtDirection(val labelArabic: String) {
-    NONE("—"),
-    RECEIVABLE("لي"),
-    PAYABLE("عليّ")
-}
-
-enum class UnifiedDebtStatus(val labelArabic: String) {
-    NONE("—"),
-    OPEN("غير مسدد"),
-    PARTIAL("مسدد جزئياً"),
-    SETTLED("مسدد")
-}
-
-data class UnifiedSettlementLine(
-    val id: String,
-    val settledAt: Long,
-    val dateAndDay: String,
-    val amount: Double,
-    val isVoided: Boolean,
-    val note: String
-)
-
-data class UnifiedExpenseDebtRow(
-    val expenseId: String,
-    val timestamp: Long,
-    val dateAndDay: String,
-    val title: String,
-    val totalAmount: Double,
-    val myShare: Double,
-    val partyName: String,
-    val direction: UnifiedDebtDirection,
-    val debtAmount: Double,
-    val settledAmount: Double,
-    val remainingAmount: Double,
-    val status: UnifiedDebtStatus,
-    val lastSettledDate: String,
-    val currency: String,
-    val isSubRow: Boolean = false,
-    val settlements: List<UnifiedSettlementLine> = emptyList()
-)
-
-data class CurrencyReportSummary(
-    val currency: String,
-    val myExpenseTotal: Double,
-    val receivableTotal: Double,
-    val payableTotal: Double,
-    val settledTotal: Double,
-    val remainingTotal: Double,
-    val operationsCount: Int
-)
-
 data class ReportData(
     val period: ReportPeriod,
     val periodTitle: String,
@@ -85,11 +29,9 @@ data class ReportData(
     val items: List<ExpenseItem>,
     val totalsByCurrency: Map<String, Double>,
     val categoryBreakdownByCurrency: Map<String, List<CategorySummary>>,
-    val dailyTotals: Map<LocalDate, Double>,
-    val unifiedRows: List<UnifiedExpenseDebtRow> = emptyList(),
-    val currencySummaries: Map<String, CurrencyReportSummary> = emptyMap()
+    val dailyTotals: Map<LocalDate, Double>
 ) {
-    val isEmpty: Boolean get() = items.isEmpty() && unifiedRows.isEmpty()
+    val isEmpty: Boolean get() = items.isEmpty()
     val totalOperationsCount: Int get() = items.size
 }
 
@@ -126,160 +68,21 @@ object ReportBuilder {
             ReportPeriod.ALL_TIME -> expenses
         }.sortedByDescending { it.timestamp }
 
-        val activeFiltered = filteredExpenses.filter { it.deletedAt == null }
-
-        // Group items by non-blank splitGroupId so PERSONAL + RECEIVABLE parts of one bill
-        // appear under the same item and day without duplicating totalAmount/myShare.
-        val groupedEntries = LinkedHashMap<String, MutableList<ExpenseItem>>()
-        for (item in activeFiltered) {
-            val key = item.splitGroupId?.takeIf { it.isNotBlank() } ?: "single_${item.id}"
-            groupedEntries.getOrPut(key) { mutableListOf() }.add(item)
-        }
-
-        val primaryItems = mutableListOf<ExpenseItem>()
-        val unifiedRows = mutableListOf<UnifiedExpenseDebtRow>()
-
-        for ((_, group) in groupedEntries) {
-            val primaryItem = group.firstOrNull { it.recordType == ExpenseRecordType.PERSONAL }
-                ?: group.firstOrNull { it.recordType == ExpenseRecordType.PAYABLE }
-                ?: group.first()
-            primaryItems.add(primaryItem)
-
-            val curr = primaryItem.currency.ifBlank { "₪" }
-            val dateAndDay = AccountingReportUtil.formatDateWithArabicDay(primaryItem.timestamp, timeZone)
-            val totalAmount = primaryItem.split?.totalAmount ?: primaryItem.amount
-            val myShare = if (primaryItem.recordType == ExpenseRecordType.RECEIVABLE) 0.0 else primaryItem.effectiveAmount
-
-            val allocPairs = mutableListOf<Pair<Allocation, Boolean>>()
-            for (gItem in group) {
-                val isOwedToMe = gItem.payer.isCurrentUser
-                val allocs = gItem.split?.allocations.orEmpty()
-                for (alloc in allocs) {
-                    allocPairs.add(alloc to isOwedToMe)
-                }
-            }
-
-            if (allocPairs.isEmpty()) {
-                unifiedRows.add(
-                    UnifiedExpenseDebtRow(
-                        expenseId = primaryItem.id,
-                        timestamp = primaryItem.timestamp,
-                        dateAndDay = dateAndDay,
-                        title = primaryItem.title,
-                        totalAmount = Money.roundAmount(totalAmount, curr),
-                        myShare = Money.roundAmount(myShare, curr),
-                        partyName = "—",
-                        direction = UnifiedDebtDirection.NONE,
-                        debtAmount = 0.0,
-                        settledAmount = 0.0,
-                        remainingAmount = 0.0,
-                        status = UnifiedDebtStatus.NONE,
-                        lastSettledDate = "—",
-                        currency = curr,
-                        isSubRow = false,
-                        settlements = emptyList()
-                    )
-                )
-            } else {
-                allocPairs.forEachIndexed { idx, (alloc, isOwedToMe) ->
-                    // Compute status strictly up to report generation date (nowMillis) via ReceivablesLedger
-                    val asOfAlloc = alloc.copy(
-                        settlements = alloc.settlements.filter { it.settledAt <= nowMillis }
-                    )
-                    val comp = ReceivablesLedger.computeAllocation(
-                        allocation = asOfAlloc,
-                        currency = curr,
-                        expenseId = primaryItem.id,
-                        expenseTitle = primaryItem.title,
-                        expenseTimestamp = primaryItem.timestamp,
-                        isOwedToMe = isOwedToMe
-                    )
-                    val status = when (comp.status) {
-                        DebtStatus.OPEN -> UnifiedDebtStatus.OPEN
-                        DebtStatus.PARTIAL -> UnifiedDebtStatus.PARTIAL
-                        DebtStatus.SETTLED -> UnifiedDebtStatus.SETTLED
-                    }
-                    val direction = if (isOwedToMe) UnifiedDebtDirection.RECEIVABLE else UnifiedDebtDirection.PAYABLE
-                    val lastSettledStr = comp.lastSettledAt?.let {
-                        AccountingReportUtil.formatDateWithArabicDay(it, timeZone)
-                    } ?: "—"
-                    val partyName = if (isOwedToMe) alloc.party.name else primaryItem.payer.name
-
-                    val settlementLines = comp.settlements.map { s ->
-                        UnifiedSettlementLine(
-                            id = s.id,
-                            settledAt = s.settledAt,
-                            dateAndDay = AccountingReportUtil.formatDateWithArabicDay(s.settledAt, timeZone),
-                            amount = Money.roundAmount(s.amount, curr),
-                            isVoided = s.voidedAt != null,
-                            note = s.note
-                        )
-                    }
-
-                    unifiedRows.add(
-                        UnifiedExpenseDebtRow(
-                            expenseId = primaryItem.id,
-                            timestamp = primaryItem.timestamp,
-                            dateAndDay = dateAndDay,
-                            title = primaryItem.title,
-                            totalAmount = Money.roundAmount(totalAmount, curr),
-                            myShare = Money.roundAmount(myShare, curr),
-                            partyName = partyName,
-                            direction = direction,
-                            debtAmount = comp.totalAmount,
-                            settledAmount = comp.settledAmount,
-                            remainingAmount = comp.remainingAmount,
-                            status = status,
-                            lastSettledDate = lastSettledStr,
-                            currency = curr,
-                            isSubRow = idx > 0,
-                            settlements = settlementLines
-                        )
-                    )
-                }
-            }
-        }
-
-        // Totals per currency calculated strictly from effectiveAmount (myShare) on primary items
+        // Totals per currency calculated strictly from effectiveAmount (myShare ?: amount)
         val totalsByCurrency = mutableMapOf<String, Double>()
-        for (item in primaryItems) {
+        for (item in filteredExpenses) {
             val curr = item.currency.ifBlank { "₪" }
-            val share = if (item.recordType == ExpenseRecordType.RECEIVABLE) 0.0 else item.effectiveAmount
-            totalsByCurrency[curr] = Money.roundAmount((totalsByCurrency[curr] ?: 0.0) + share, curr)
-        }
-
-        val currencySummaries = mutableMapOf<String, CurrencyReportSummary>()
-        val allCurrencies = unifiedRows.map { it.currency }.distinct()
-        for (curr in allCurrencies) {
-            val currRows = unifiedRows.filter { it.currency == curr }
-            val myExpMinor = currRows.filter { !it.isSubRow }.sumOf { Money.doubleToMinor(it.myShare, curr) }
-            val recMinor = currRows.filter { it.direction == UnifiedDebtDirection.RECEIVABLE }
-                .sumOf { Money.doubleToMinor(it.debtAmount, curr) }
-            val payMinor = currRows.filter { it.direction == UnifiedDebtDirection.PAYABLE }
-                .sumOf { Money.doubleToMinor(it.debtAmount, curr) }
-            val settledMinor = currRows.sumOf { Money.doubleToMinor(it.settledAmount, curr) }
-            val remainingMinor = currRows.sumOf { Money.doubleToMinor(it.remainingAmount, curr) }
-            currencySummaries[curr] = CurrencyReportSummary(
-                currency = curr,
-                myExpenseTotal = Money.minorToDouble(myExpMinor, curr),
-                receivableTotal = Money.minorToDouble(recMinor, curr),
-                payableTotal = Money.minorToDouble(payMinor, curr),
-                settledTotal = Money.minorToDouble(settledMinor, curr),
-                remainingTotal = Money.minorToDouble(remainingMinor, curr),
-                operationsCount = currRows.count { !it.isSubRow }
-            )
+            totalsByCurrency[curr] = (totalsByCurrency[curr] ?: 0.0) + item.effectiveAmount
         }
 
         // Category breakdown per currency calculated strictly from effectiveAmount
         val categoryBreakdown = mutableMapOf<String, List<CategorySummary>>()
         for ((curr, total) in totalsByCurrency) {
-            val currencyItems = primaryItems.filter { (it.currency.ifBlank { "₪" }) == curr }
+            val currencyItems = filteredExpenses.filter { (it.currency.ifBlank { "₪" }) == curr }
             val list = mutableListOf<CategorySummary>()
             ExpenseCategory.entries.forEach { cat ->
                 val catItems = currencyItems.filter { it.category == cat }
-                val catSum = catItems.sumOf {
-                    if (it.recordType == ExpenseRecordType.RECEIVABLE) 0.0 else it.effectiveAmount
-                }
+                val catSum = catItems.sumOf { it.effectiveAmount }
                 if (catSum > 0.0 || catItems.isNotEmpty()) {
                     val pct = if (total > 0.0) (catSum / total).toFloat() else 0.0f
                     list.add(
@@ -297,10 +100,9 @@ object ReportBuilder {
 
         // Daily totals calculated strictly from effectiveAmount
         val dailyTotals = mutableMapOf<LocalDate, Double>()
-        for (item in primaryItems) {
+        for (item in filteredExpenses) {
             val itemDate = Instant.fromEpochMilliseconds(item.timestamp).toLocalDateTime(timeZone).date
-            val share = if (item.recordType == ExpenseRecordType.RECEIVABLE) 0.0 else item.effectiveAmount
-            dailyTotals[itemDate] = (dailyTotals[itemDate] ?: 0.0) + share
+            dailyTotals[itemDate] = (dailyTotals[itemDate] ?: 0.0) + item.effectiveAmount
         }
 
         val dateStr = "${today.year}-${today.monthNumber.toString().padStart(2, '0')}-${today.dayOfMonth.toString().padStart(2, '0')}"
@@ -309,12 +111,10 @@ object ReportBuilder {
             period = period,
             periodTitle = period.title,
             generatedDateFormatted = dateStr,
-            items = primaryItems,
+            items = filteredExpenses,
             totalsByCurrency = totalsByCurrency,
             categoryBreakdownByCurrency = categoryBreakdown,
-            dailyTotals = dailyTotals,
-            unifiedRows = unifiedRows,
-            currencySummaries = currencySummaries
+            dailyTotals = dailyTotals
         )
     }
 }

@@ -492,4 +492,122 @@ class DialectParserTest {
         assertEquals(30.0, r2.items.first().amount)
         assertEquals(null, r2.items.first().split, "Currency word 'ليرة' must not create a false party allocation")
     }
+
+    // 39. Levantine Whisper phonetic currency variants: شيكل / شيك / شكل
+    @Test
+    fun testLevantineShekelVariants() {
+        val inputs = listOf(
+            "بنزين ب 50 شيكل" to 50.0,
+            "قهوة ب 10 شيك" to 10.0,
+            "شاورما ب 25 شكل" to 25.0
+        )
+        for ((text, expectedAmount) in inputs) {
+            val cleaned = ArabicSpeechPostProcessor.clean(text)
+            val normalized = TranscriptNormalizer.normalize(cleaned)
+            val result = parser.parseSpokenText(normalized.normalizedText, defaultCurrency = "₪", currentTimestamp = fixedTimestamp)
+            assertEquals(1, result.items.size, "Expected 1 item for '$text'")
+            assertEquals(expectedAmount, result.items.first().amount, "Amount mismatch for '$text'")
+            assertEquals("₪", result.items.first().currency, "Currency must resolve to ₪ for '$text'")
+        }
+    }
+
+    // 40. Jordanian دينار & ليرة currency handling
+    @Test
+    fun testJordanianDinarAndLira() {
+        val r1 = parser.parseSpokenText("تكسي بعشرة دينار", defaultCurrency = "د.أ", currentTimestamp = fixedTimestamp)
+        assertEquals(10.0, r1.items.first().amount)
+        assertEquals("د.أ", r1.items.first().currency)
+        assertEquals(ExpenseCategory.TRANSPORT, r1.items.first().category)
+
+        val r2 = parser.parseSpokenText("غداء ب 15 ليرة", defaultCurrency = "د.أ", currentTimestamp = fixedTimestamp)
+        assertEquals(15.0, r2.items.first().amount)
+        assertEquals("د.أ", r2.items.first().currency)
+        assertEquals(ExpenseCategory.DINING, r2.items.first().category)
+        assertEquals(null, r2.items.first().split)
+    }
+
+    // 41. Levantine/Jordanian fractional coin: بريزة (0.10)
+    @Test
+    fun testLevantineBareezaFraction() {
+        val r1 = parser.parseSpokenText("علكة ببريزة", defaultCurrency = "د.أ", currentTimestamp = fixedTimestamp)
+        assertEquals(0.1, r1.items.first().amount, 0.001)
+
+        val r2 = parser.parseSpokenText("قهوة بدينار وبريزة", defaultCurrency = "د.أ", currentTimestamp = fixedTimestamp)
+        assertEquals(1.1, r2.items.first().amount, 0.001)
+        assertEquals("د.أ", r2.items.first().currency)
+    }
+
+    // 42. خمسين (50) vs خمسة (5) distinction
+    @Test
+    fun testKhamsinVsKhamsaDistinction() {
+        val rFive = parser.parseSpokenText("قهوة بخمسة شيكل", defaultCurrency = "₪", currentTimestamp = fixedTimestamp)
+        assertEquals(5.0, rFive.items.first().amount)
+
+        val rFifty = parser.parseSpokenText("بنزين بخمسين شيكل", defaultCurrency = "₪", currentTimestamp = fixedTimestamp)
+        assertEquals(50.0, rFifty.items.first().amount)
+    }
+
+    // 43. Levantine/Jordanian shared split with "بيني وبين"
+    @Test
+    fun testLevantineSharedSplitBetweenUs() {
+        val result = parser.parseSpokenText("فطور بعشرين دينار بيني وبين رامي", defaultCurrency = "د.أ", currentTimestamp = fixedTimestamp)
+        val item = result.items.first()
+        assertEquals(20.0, item.amount)
+        assertEquals("د.أ", item.currency)
+        assertEquals(ExpenseCategory.DINING, item.category)
+        val split = item.split
+        assertNotNull(split)
+        assertEquals(10.0, split.amountPerPerson)
+        assertEquals(2, split.participants.size)
+        assertTrue(split.participants.any { it.name == "رامي" })
+    }
+
+    // 44. FastConformer real-world multi-person split ("عشرين على محمد و عشرة على أحمد" & "عشرين لمحمد و ثلاثين لمحسن و خمسين للبيت")
+    @Test
+    fun testMultiPersonSplitWithTotalAndAlaOrLam() {
+        val raw1 = "اشتريت أغراض ب ثلاثلاثون شاكل عشرين على محمد و عشرة على أحمد"
+        val cleaned1 = ArabicSpeechPostProcessor.clean(raw1)
+        val r1 = parser.parseSpokenText(cleaned1, defaultCurrency = "₪", currentTimestamp = fixedTimestamp)
+        assertEquals(1, r1.items.size, "Must parse as 1 total expense, not separate items")
+        val item1 = r1.items.first()
+        assertEquals(30.0, item1.amount)
+        assertEquals(0.0, item1.myShare)
+        val split1 = item1.split
+        assertNotNull(split1)
+        assertEquals(2, split1.allocations.size)
+        assertEquals(20.0, split1.allocations.first { it.party.name == "محمد" }.amount)
+        assertEquals(10.0, split1.allocations.first { it.party.name == "أحمد" }.amount)
+
+        val raw2 = "اشتريت بمية اكل عشرين شاكل لمحمد و ثلاثين لمحسن و خمسين للبيت"
+        val cleaned2 = ArabicSpeechPostProcessor.clean(raw2)
+        val r2 = parser.parseSpokenText(cleaned2, defaultCurrency = "₪", currentTimestamp = fixedTimestamp)
+        assertEquals(1, r2.items.size, "Must parse as 1 total expense with 3 allocations")
+        val item2 = r2.items.first()
+        assertEquals(100.0, item2.amount)
+        assertEquals(0.0, item2.myShare)
+        val split2 = item2.split
+        assertNotNull(split2)
+        assertEquals(3, split2.allocations.size)
+        assertEquals(20.0, split2.allocations.first { it.party.name == "محمد" }.amount)
+        assertEquals(30.0, split2.allocations.first { it.party.name == "محسن" }.amount)
+        assertEquals(50.0, split2.allocations.first { it.party.name == "البيت" }.amount)
+    }
+
+    // 45. FastConformer separated hundreds ("خمس مية" -> 500) and "بئتان وخمسين" -> 250
+    @Test
+    fun testFastConformerSeparatedHundredsAndTwoFifty() {
+        val c1 = ArabicSpeechPostProcessor.clean("اشتريت ب خمس مية يكل أغراض للبيت")
+        val r1 = parser.parseSpokenText(c1, defaultCurrency = "₪", currentTimestamp = fixedTimestamp)
+        assertEquals(500.0, r1.items.first().amount)
+        assertEquals("₪", r1.items.first().currency)
+
+        val c2 = ArabicSpeechPostProcessor.clean("اشتريت بخمس مية شيكل أغراض للبيت")
+        val r2 = parser.parseSpokenText(c2, defaultCurrency = "₪", currentTimestamp = fixedTimestamp)
+        assertEquals(500.0, r2.items.first().amount)
+
+        val c3 = ArabicSpeechPostProcessor.clean("اشتريت بئتان وخمسين يكلة أغراض للبيت")
+        val r3 = parser.parseSpokenText(c3, defaultCurrency = "₪", currentTimestamp = fixedTimestamp)
+        assertEquals(250.0, r3.items.first().amount)
+        assertEquals("₪", r3.items.first().currency)
+    }
 }
